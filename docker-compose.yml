@@ -1,0 +1,77 @@
+name: crm
+
+x-app: &app
+  build:
+    context: .
+    target: app
+  image: crm-app:latest
+  restart: unless-stopped
+  env_file: .env.docker
+  environment:
+    APP_ENV: prod
+    APP_DEBUG: "0"
+    # MySQL corre en el host (no en un contenedor); se accede por la puerta de enlace del host.
+    DATABASE_URL: mysql://${DB_USER}:${DB_PASSWORD}@host.docker.internal:3306/${DB_NAME}?serverVersion=8.0&charset=utf8mb4
+  volumes:
+    - public_build:/var/www/html/public/build
+    - ./datos:/var/www/html/public/build/contratos
+    - app_var:/var/www/html/var
+    - php_sessions:/var/lib/php/sessions
+    - ./config/firebase:/var/www/html/config/firebase:ro
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+
+services:
+  php:
+    <<: *app
+    cap_add:
+      - SYS_PTRACE  # necesario para que el slowlog de php-fpm obtenga la traza
+    healthcheck:
+      test: ["CMD-SHELL", "php -r 'exit(@fsockopen(\"127.0.0.1\", 9000) ? 0 : 1);'"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # Tareas programadas (bin/console ...) definidas en docker/crontab
+  scheduler:
+    <<: *app
+    command: >
+      sh -c "curl -fsSL -o /usr/local/bin/supercronic
+      https://github.com/aptible/supercronic/releases/download/v0.2.33/supercronic-linux-amd64
+      && chmod +x /usr/local/bin/supercronic
+      && exec supercronic /etc/crontab"
+    volumes:
+      - public_build:/var/www/html/public/build
+      - ./datos:/var/www/html/public/build/contratos
+      - app_var:/var/www/html/var
+      - ./config/firebase:/var/www/html/config/firebase:ro
+      - ./docker/crontab:/etc/crontab:ro
+    depends_on:
+      - php
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.caddy
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-localhost}
+    ports:
+      - "${WEB_HTTP_BIND:-80}:80"
+      - "${WEB_HTTPS_BIND:-443}:443"
+    volumes:
+      - public_build:/var/www/html/public/build:ro
+      - ./datos:/var/www/html/public/build/contratos:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      php:
+        condition: service_healthy
+
+volumes:
+  public_build:
+  app_var:
+  php_sessions:
+  caddy_data:
+  caddy_config:

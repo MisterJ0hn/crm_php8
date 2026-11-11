@@ -1,0 +1,91 @@
+
+<div class="row">
+    <div class="col-sm-12 col-md-12 col-lg-4">
+        <div class="card">
+            <div class="card-header">
+                Cambio de estrategia
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-12">
+                        <small class="text-muted">Contrato Original</small> {{contrato.folio}} 0
+                    </div>
+                    <div class="col-12">
+                        <small class="text-muted">Ultimo Anexo</small> {% if ultFolio %}
+                            {{ ultAnexo.id }}-{{ contrato.folio }} {{ ultFolio }}
+                        {% endif %}
+                    </div>
+                    <div class="col-12">
+                        <small class="text-muted">Fecha Creacion</small> {{contrato.fechaCreacion|date('Y-m-d')}}
+                    </div>
+                </div>
+                <p class="text-muted mt-3 mb-0">
+                    Este anexo solo modifica el servicio de las causas. No cambia cuotas ni suscripción.
+                </p>
+            </div>
+        </div>
+    </div>
+    <div class="col-sm-12 col-md-12 col-lg-8">
+        <form method="post" action="{{ path('anexo_estrategia',{'id':contrato.id}) }}" onsubmit="return checkEnvioEstrategia();">
+            <input type="hidden" name="_token" value="{{ csrf_token('anexo_estrategia'~contrato.id) }}">
+            <div class="table-responsive">
+                <table class="table table-head-fixed text-nowrap table-striped table-sm">
+                    <thead>
+                        <tr>
+                            <th>Causa/Rol</th>
+                            <th>Caratulado</th>
+                            <th>Servicio actual</th>
+                            <th>Nuevo servicio</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for causa in causas %}
+                            {% if causa.materiaEstrategia %}
+                            <tr>
+                                <td>{{ causa.letra }}-{{ causa.rol }}-{{ causa.anio }}</td>
+                                <td>{{ causa.causaNombre }}</td>
+                                <td>{{ causa.materiaEstrategia.estrategiaJuridica.nombre }}</td>
+                                <td>
+                                    <select name="estrategiaNueva[{{ causa.id }}]" class="form-control form-control-sm estrategia-nueva">
+                                        <option value="">Sin cambio</option>
+                                        {% for opcion in opciones[causa.id] %}
+                                            {% if opcion.id != causa.materiaEstrategia.id %}
+                                                <option value="{{ opcion.id }}">{{ opcion.estrategiaJuridica.nombre }}</option>
+                                            {% endif %}
+                                        {% endfor %}
+                                    </select>
+                                </td>
+                            </tr>
+                            {% endif %}
+                        {% else %}
+                            <tr><td colspan="4">El contrato no tiene causas activas.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="row">
+                <div class="col-sm-12 col-md-12">
+                    <small class="text-muted">Observación</small><br>
+                    <textarea name="observacion" class="form-control" required></textarea>
+                </div>
+                <div class="col-sm-12 col-md-12 mt-2">
+                    <button class="btn btn-primary btn-crearAnexo">Crear Anexo</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    function checkEnvioEstrategia(){
+        var cambios = $('.estrategia-nueva').filter(function(){ return $(this).val() !== ''; }).length;
+        if(!cambios){
+            alert("Debe cambiar el servicio de al menos 1 causa");
+            return false;
+        }
+        $("button").prop('disabled',true);
+        $(".btn-crearAnexo").html('<i class="fas fa-sync-alt fa-spin"></i> Creando Anexo...');
+        return true;
+    }
+</script>

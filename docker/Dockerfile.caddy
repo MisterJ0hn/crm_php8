@@ -1,0 +1,4 @@
+FROM caddy:2-alpine
+COPY docker/Caddyfile /etc/caddy/Caddyfile
+# Archivos estáticos (bundles, etc.) para file_server; public/build llega por volumen.
+COPY public /var/www/html/public

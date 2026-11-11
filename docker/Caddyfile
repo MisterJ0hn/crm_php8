@@ -1,0 +1,13 @@
+{$APP_DOMAIN:localhost} {
+	root * /var/www/html/public
+	encode zstd gzip
+	request_body {
+		max_size 64MB
+	}
+	php_fastcgi php:9000
+	file_server
+
+	# Nunca servir archivos sensibles
+	@hidden path /.* /composer.* /var/* /config/*
+	respond @hidden 404
+}

@@ -1,0 +1,35 @@
+<div class="card card-outline card-info collapsed-card">
+    <div class="card-header">
+      <h3 class="card-title">Resumen por cerrador </h3>
+
+      <div class="card-tools">
+        <button type="button" class="btn btn-tool" data-card-widget="collapse"><i class="fas fa-plus"></i>
+        </button>
+        <button type="button" class="btn btn-tool" data-card-widget="remove"><i class="fas fa-times"></i></button>
+      </div>
+    </div>
+    <div class="card-body">
+{% for nombre, valor in resumen %}
+<div class="row">
+    <div class="col-2">
+        <p>{{ nombre }}</p>
+    </div>
+    <div class="col-9">
+        <div class="progress mb-3">
+            <div class="progress-bar bg-success" role="progressbar"
+                aria-valuenow="{{ valor }}" aria-valuemin="0" aria-valuemax="{{ totalResumen }}"
+                style="width: {{ totalResumen > 0 ? (valor / totalResumen * 100) : 0 }}%">
+                <span class="sr-only">{{ valor }}</span>
+            </div>
+        </div>
+    </div>
+    <div class="col-1">
+        <p>{{ valor }}</p>
+    </div>
+</div>
+{% else %}
+    <p>Sin datos</p>
+{% endfor %}
+</div>
+<!-- /.card-body -->
+</div>

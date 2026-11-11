@@ -1,0 +1,53 @@
+<style>
+    body{
+        font-size:13px;
+    }
+</style>
+<div class="page">
+  <div align="right">Nro Folio {{anexo.id}}-{{anexo.contrato.folio}} {{anexo.folio}}</div>
+
+  <div align="center"><h4>Anexo de contrato de {{tipoAnexo}} </h4></div>
+  <p align="justify">En Santiago de Chile a {{anexo.fechaCreacion|date("d-m-Y")}}, entre Estudio Jur&iacute;dico Alfaro y Madariaga Ltda., rol &uacute;nico tributario 76.638.999-6
+  empresa de servicios Jur&iacute;dicos con domicilio en <strong>La Concepci&oacute;n 266,
+oficinas 803-804</strong>, comuna de Providencia, Regi&oacute;n Metropolitana, quien en adelante se denominar&aacute; indistintamente <strong>&quot;Estudio Jur&iacute;dico&quot;</strong> y por la otra
+  don/do&ntilde;a <strong>{{anexo.contrato.cliente.nombre|title|special_chars|raw}}</strong>, C&eacute;dula de identidad N&deg; {{anexo.contrato.cliente.rut}},
+  han celebrado con fecha de hoy, de manera libre y espont&aacute;nea, un anexo de contrato, desglosando su contenido en lo siguiente.</p>
+
+  <p align="justify"><strong>PRIMERO:</strong> El cliente contrat&oacute; {{anexo.contrato.agenda.reunion|special_chars|raw}} los Servicios Profesionales con el
+  Estudio Jur&iacute;dico, el d&iacute;a {{anexo.contrato.fechaCreacion|date("d-m-Y")}}, para que &eacute;ste en su representaci&oacute;n, otorgue Asistencia Jur&iacute;dica respecto de las siguientes causas.</p>
+
+  <p align="justify"><strong>SEGUNDO:</strong> Por este acto las partes acuerdan modificar la estrategia (servicio) de las siguientes causas:</p>
+
+  <table border="1" cellspacing="0" width="100%">
+    <thead>
+        <tr>
+            <th width="100px">Causa/Rol</th>
+            <th>Caratulado</th>
+            <th>Servicio anterior</th>
+            <th>Servicio nuevo</th>
+        </tr>
+    </thead>
+    {% for cambio in cambios %}
+        <tr>
+            <td>{{cambio.causa.letra}}-{{cambio.causa.rol}}-{{cambio.causa.anio}}</td>
+            <td>{{cambio.causa.causaNombre}}</td>
+            <td>{{cambio.materiaEstrategiaAnterior ? cambio.materiaEstrategiaAnterior.estrategiaJuridica.nombre : ''}}</td>
+            <td>{{cambio.materiaEstrategiaNueva ? cambio.materiaEstrategiaNueva.estrategiaJuridica.nombre : ''}}</td>
+        </tr>
+    {% endfor %}
+  </table>
+
+  <p align="justify"><strong>TERCERO:</strong> El presente anexo no modifica los honorarios, el calendario de pagos ni la vigencia pactados. Las partes declaran que en todo lo no modificado rige el contrato principal folio {{anexo.contrato.folio}}.</p>
+
+  <p align="justify">El presente anexo de contrato se otorga para ambas partes, con id&eacute;ntico tenor y validez, quedando una copia en poder de cada una de las partes.</p>
+
+  <table width="100%">
+    <tr><td width="50%" align="center"><img src="{{url_root}}/build/img/firma_contrato.jpg" width="150px"></td><td></td></tr>
+    <tr>
+        <td><p align="center"><strong>ESTUDIO JURIDICO ALFARO Y MADARIAGA</strong></p>
+        <p align="center"><strong>R.U.T.: 76.638.999-6</strong></p></td>
+        <td><p align="center"><strong>{{anexo.contrato.cliente.nombre|special_chars|raw}}</strong></p>
+        <p align="center"><strong>RUT: {{anexo.contrato.cliente.rut}}</strong></p></td>
+    </tr>
+  </table>
+</div>

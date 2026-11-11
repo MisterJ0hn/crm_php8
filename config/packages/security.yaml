@@ -1,0 +1,32 @@
+security:
+    password_hashers:
+        App\Entity\Usuario:
+            algorithm: bcrypt
+            cost: 4
+
+    providers:
+        app_user_provider:
+            entity:
+                class: App\Entity\Usuario
+                property: username
+
+    firewalls:
+        dev:
+            pattern: ^/(_(profiler|wdt)|css|images|js)/
+            security: false
+        main:
+            lazy: true
+            provider: app_user_provider
+            custom_authenticators:
+                - App\Security\LoginAuthenticator
+            logout:
+                path: app_logout
+            remember_me:
+                secret: '%kernel.secret%'
+                lifetime: 604800 # 1 semana
+                path: /
+
+    access_control:
+         # Symfony usa la primera regla que coincide; con ROLE_ADMIN primero, /dashboard daba 403 a todos
+         # (getRoles() solo devuelve ROLE_USER) y la regla ROLE_USER nunca se evaluaba.
+         - { path: ^/dashboard, roles: ROLE_USER }

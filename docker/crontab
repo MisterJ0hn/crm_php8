@@ -1,0 +1,4 @@
+# Tareas programadas (supercronic). Ajusta horarios según el servidor anterior.
+# min hora dia mes dow  comando
+# 0 6 * * *   php /var/www/html/bin/console app:cargar-pagos
+# 0 7 * * *   php /var/www/html/bin/console app:actualizar-toku

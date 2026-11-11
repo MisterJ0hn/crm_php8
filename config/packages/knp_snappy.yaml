@@ -1,0 +1,7 @@
+knp_snappy:
+    process_timeout: 60
+    pdf:
+        enabled: true
+        binary: '%env(default:default_wkhtmltopdf:WKHTMLTOPDF_PATH)%'
+        options: []
+    temporary_folder: '%kernel.cache_dir%/snappy'

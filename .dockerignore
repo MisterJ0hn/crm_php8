@@ -1,0 +1,15 @@
+.git
+.env.local
+.env.local.php
+.env.docker
+var
+vendor
+*.tar
+composer.phar
+composer-setup.php
+config/firebase
+docker/data
+.env
+.env.*
+!.env.docker.example
+datos

@@ -1,0 +1,14 @@
+/var/
+/vendor/
+/bin/
+/1.-\ entregables/
+/public
+/config/firebase
+.env
+.env.local.php
+.env.*
+.env.docker
+/docker/data
+/datos
+/encuesta
+/archivo

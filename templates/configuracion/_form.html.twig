@@ -1,0 +1,133 @@
+{{ form_start(form) }}
+
+
+<section>
+<div class="card">
+<div class="card-body">
+    <table class="table table-hover table-sm">
+    
+    <tr data-widget="expandable-table" aria-expanded="true">
+        <th colspan="2"><h3>Días</h3></th>
+    </tr>
+    <tr data-widget="expandable-body">
+    <td><label>Dias max. comision cobrador</label></td><td>{{form_row(form.maxDiasComision,{'label':false,'attr':{'class':'form-control'}})}}</td>
+        
+    </tr>
+    <tr>
+    <td><label>Dias Morosidad Vip:</label></td><td>{{form_row(form.diasMorisidadVip,{'label':false,'attr':{'class':'form-control'}})}}</td>
+    </tr>
+    <tr>
+    <td><label>Valor Multa Desiste</label></td><td>{{form_row(form.valorMulta,{'label':false,'attr':{'class':'form-control'}})}}</td>
+    </tr>
+    <tr>
+        <th colspan="2"><h3>Morosidad Pago Recurrente</h3></th>
+    </tr>
+    <tr>
+    <td><label>Nombre Segmento:</label></td><td>{{form_row(form.morosidadPatNombre,{'label':false,'attr':{'class':'form-control'}})}}</td>
+    </tr>
+    <tr>
+    <td><label>Dias Morosidad:</label></td><td>{{form_row(form.diasMorosidadPat,{'label':false,'attr':{'class':'form-control'}})}}</td>
+    </tr>
+
+    <tr>
+    <td><label>Icono:</label></td><td>{{form_row(form.morosidadPatIcono,{'label':false,'attr':{'class':'form-control'}})}} <button type="button" class="btn btn-xs btn-success" data-toggle="popover" title="Iconos" data-content="Puedes ver mas iconos en https://fontawesome.com/v5/search?ic=free-collection"><i class="fas fa-question"></i></button></td>
+    </tr>
+    <tr>
+    <td><label>Color:</label></td><td>{{form_row(form.morosidadPatColor,{'label':false,'attr':{'class':'form-control'}})}}</td>
+    </tr>
+    <tr>
+        <th colspan="2"><h3>WebHook Facebook</h3></th>
+    </tr>
+    <tr>
+    <td><label>Access Token:</label></td><td>{{form_row(form.accessToken,{'label':false,'attr':{'class':'form-control'}})}}</td>
+    </tr>
+    <tr>
+    <td><label>Verify Token:</label></td><td>{{form_row(form.verifyToken,{'label':false,'attr':{'class':'form-control'}})}}</td>
+    </tr>
+    <tr>
+    <th colspan="2"><h3>API CRM (portal pagos VirtualPos)</h3></th>
+    </tr>
+    <tr>
+    <td><label>Api KEY:</label></td><td>{{form_row(form.crmApiKey,{'label':false,'attr':{'class':'form-control'}})}}</td>
+    </tr>
+    <tr>
+    <td><label>Secret KEY</label></td><td>{{form_row(form.crmSecretKey,{'label':false,'attr':{'class':'form-control'}})}}</td>
+    </tr>
+    <tr>
+    <th colspan="2"><h3>API Soporte (Codifica)</h3></th>
+    </tr>
+    <tr>
+    <td><label>Url:</label></td><td>{{form_row(form.soporteUrl,{'label':false,'attr':{'class':'form-control','placeholder':'https://api-soporte.codifica.cl'}})}}</td>
+    </tr>
+    <tr>
+    <td><label>Api KEY:</label></td><td>{{form_row(form.soporteApiKey,{'label':false,'attr':{'class':'form-control'}})}}</td>
+    </tr>
+    <tr>
+    <th colspan="2"><h3>FTP Resumen Causas (csv)</h3></th>
+    </tr>
+    <tr>
+    <td><label>Host:</label></td><td>{{form_row(form.ftpHost,{'label':false,'attr':{'class':'form-control','placeholder':'ftp.ejemplo.cl'}})}}</td>
+    </tr>
+    <tr>
+    <td><label>Puerto:</label></td><td>{{form_row(form.ftpPuerto,{'label':false,'attr':{'class':'form-control','placeholder':'21'}})}}</td>
+    </tr>
+    <tr>
+    <td><label>Usuario:</label></td><td>{{form_row(form.ftpUsuario,{'label':false,'attr':{'class':'form-control'}})}}</td>
+    </tr>
+    <tr>
+    <td><label>Clave:</label></td><td>{{form_row(form.ftpClave,{'label':false,'attr':{'class':'form-control'}})}}</td>
+    </tr>
+    <tr>
+    <td><label>Directorio remoto:</label></td><td>{{form_row(form.ftpDirectorio,{'label':false,'attr':{'class':'form-control','placeholder':'/entrada'}})}}</td>
+    </tr>
+    <tr>
+    <td><label>Usar SSL (FTPS):</label></td><td>{{form_row(form.ftpSsl,{'label':false})}}</td>
+    </tr>
+    <tr>
+    <td><label>Modo pasivo:</label></td><td>{{form_row(form.ftpPasivo,{'label':false})}}</td>
+    </tr>
+    <tr>
+    <th colspan="2"><h3>FTP Contrato Consultor (csv)</h3></th>
+    </tr>
+    <tr>
+    <td><label>Host:</label></td><td>{{form_row(form.ftpConsultorHost,{'label':false,'attr':{'class':'form-control','placeholder':'ftp.ejemplo.cl'}})}}</td>
+    </tr>
+    <tr>
+    <td><label>Puerto:</label></td><td>{{form_row(form.ftpConsultorPuerto,{'label':false,'attr':{'class':'form-control','placeholder':'21'}})}}</td>
+    </tr>
+    <tr>
+    <td><label>Usuario:</label></td><td>{{form_row(form.ftpConsultorUsuario,{'label':false,'attr':{'class':'form-control'}})}}</td>
+    </tr>
+    <tr>
+    <td><label>Clave:</label></td><td>{{form_row(form.ftpConsultorClave,{'label':false,'attr':{'class':'form-control'}})}}</td>
+    </tr>
+    <tr>
+    <td><label>Directorio remoto:</label></td><td>{{form_row(form.ftpConsultorDirectorio,{'label':false,'attr':{'class':'form-control','placeholder':'/entrada'}})}}</td>
+    </tr>
+    <tr>
+    <td><label>Usar SSL (FTPS):</label></td><td>{{form_row(form.ftpConsultorSsl,{'label':false})}}</td>
+    </tr>
+    <tr>
+    <td><label>Modo pasivo:</label></td><td>{{form_row(form.ftpConsultorPasivo,{'label':false})}}</td>
+    </tr>
+    <tr>
+    <th ><h3>Jornada laboral Cerradores</h3></th>
+    <th>
+        <div class="row">
+            <div class="col-6">Inicio</div>
+            <div class="col-6">Fin</div>
+        </div>
+        <div class="row">
+            <div class="col-6">{{form_row(form.jornadaCerradorStart,{'label':false,'attr':{'class':'form-control'}})}}</div>
+            <div class="col-6">{{form_row(form.jornadaCerradorEnd,{'label':false,'attr':{'class':'form-control'}})}}</div>
+        </div>
+    
+    </th>
+    </tr>
+  
+    </table>
+</div>
+</div>
+</section>
+    <button class="btn btn-primary">{{ button_label|default('Save') }}</button>
+{{ form_end(form) }}
