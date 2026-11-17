@@ -1,0 +1,29 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Completar folios{% endblock %}
+
+{% block body %}
+<section>
+    <div class="card">
+        <div class="card-header"><h3 class="card-title">Completar datos por folio</h3></div>
+        <div class="card-body">
+            {% if error %}
+                <div class="alert alert-danger">{{ error }}</div>
+            {% endif %}
+            <p>Suba un Excel con el <strong>folio en la columna A</strong>. Se devolverá el mismo archivo con
+               <strong>Cliente, RUT, Correo y Teléfono</strong> en las columnas B a E.</p>
+            <form method="post" enctype="multipart/form-data">
+                <input type="hidden" name="_token" value="{{ csrf_token('completar_folios') }}">
+                <div class="form-group">
+                    <input type="file" name="archivo" accept=".xlsx,.xls" class="form-control-file" required>
+                </div>
+                <div class="form-check mb-3">
+                    <input type="checkbox" name="encabezado" value="1" id="encabezado" class="form-check-input" checked>
+                    <label for="encabezado" class="form-check-label">La primera fila es encabezado</label>
+                </div>
+                <button type="submit" class="btn btn-primary"><i class="fas fa-file-excel"></i> Procesar y descargar</button>
+            </form>
+        </div>
+    </div>
+</section>
+{% endblock %}

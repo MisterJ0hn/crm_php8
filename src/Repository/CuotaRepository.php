@@ -484,7 +484,10 @@ class CuotaRepository extends ServiceEntityRepository
             $query->andWhere('a.cuenta = '.$compania);
         }
         if(!is_null($filtro)){ 
-            $query->andWhere("(a.nombreCliente like '%$filtro%' or a.telefonoCliente like '%$filtro%' or a.emailCliente like '%$filtro%')")
+            $query->andWhere('(a.nombreClienteHash = :fAgNombreHash OR a.telefonoClienteHash = :fAgTelefonoHash OR a.emailClienteHash = :fAgCorreoHash)')
+                ->setParameter('fAgNombreHash', Cifrado::hash($filtro, 'nombre'))
+                ->setParameter('fAgTelefonoHash', Cifrado::hash($filtro, 'telefono'))
+                ->setParameter('fAgCorreoHash', Cifrado::hash($filtro, 'correo'))
          ;
 
         }

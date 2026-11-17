@@ -202,7 +202,13 @@ class ContratoController extends BaseController
             }
 
             switch ($user->getUsuarioTipo()->getId()) {
-                case 3: case 4: case 1: case 8: case 11: case 14:
+                case 3: case 1: case 8: case 11: case 14:
+                    $query = $contratoRepository->findIndexQuery(null, $user->getEmpresaActual(), $compania, $filtro, null, $fecha);
+                    break;
+                case 4: // consultor: solo contratos de sus grupos
+                    $gruposIds = [];
+                    foreach ($user->getUsuarioGrupos() as $ug) { if ($ug->getGrupo()) { $gruposIds[] = (int) $ug->getGrupo()->getId(); } }
+                    $fecha .= count($gruposIds) > 0 ? ' AND c.grupo IN (' . implode(',', $gruposIds) . ')' : ' AND 1 = 0';
                     $query = $contratoRepository->findIndexQuery(null, $user->getEmpresaActual(), $compania, $filtro, null, $fecha);
                     break;
                 case 13: case 10:
@@ -384,12 +390,17 @@ class ContratoController extends BaseController
       
         switch($user->getUsuarioTipo()->getId()){
             case 3:
-            case 4:
             case 1:
             case 8:
             case 11:
                 $query=$contratoRepository->findByPers(null,$user->getEmpresaActual(),$compania,$filtro,null,$fecha);
              
+                break;
+            case 4: // consultor: solo contratos de sus grupos
+                $gruposIds=[];
+                foreach($user->getUsuarioGrupos() as $ug){ if($ug->getGrupo()){ $gruposIds[]=(int)$ug->getGrupo()->getId(); } }
+                $fecha.=count($gruposIds)>0 ? ' and c.grupo in ('.implode(',',$gruposIds).') ' : ' and 1 = 0 ';
+                $query=$contratoRepository->findByPers(null,$user->getEmpresaActual(),$compania,$filtro,null,$fecha);
                 break;
             case 13:
                 $companias=$cuentaRepository->findByPers($user->getId());
@@ -1659,6 +1670,7 @@ class ContratoController extends BaseController
 
         return $this->render('contrato/lineaTiempo.html.twig', [
             'contrato' => $contrato,
+            'puedeAgregarCausa'=>$this->contratoTieneEstrategiaCausa($contrato),
             'pagina'=>$pagina->getNombre(),
             'cortes'=>$materiaCorteRepository->findBy(['materia'=>$cuenta_materia->getMateria()->getId()]),
             'juzgados' => $cuenta->getJuzgadoCuentas(),
@@ -2746,6 +2758,94 @@ class ContratoController extends BaseController
             $entityManager->flush();
             return $this->json(["exito"=>true],200);
         }catch(Exception $ex){
+            return $this->json(["exito"=>false,"mensaje"=>$ex->getMessage()],500);
+        }
+    }
+
+    // Estrategias jurídicas que habilitan agregar causas desde la línea de tiempo
+    private const ESTRATEGIAS_AGREGAR_CAUSA = [4, 61];
+
+    private function contratoTieneEstrategiaCausa(Contrato $contrato): bool
+    {
+        foreach ($contrato->getAgenda()->getCausas() as $causa) {
+            if (!$causa->getEstado()) {
+                continue;
+            }
+            $me = $causa->getMateriaEstrategia();
+            $ej = $me ? $me->getEstrategiaJuridica() : null;
+            if ($ej && in_array((int) $ej->getId(), self::ESTRATEGIAS_AGREGAR_CAUSA, true)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    #[Route(path: '/{id}/linea_tiempo/agregar_causa', name: 'contrato_linea_tiempo_agregar_causa', methods: ['POST'])]
+    public function lineaTiempoAgregarCausa(Contrato $contrato,
+                                            Request $request,
+                                            MateriaEstrategiaRepository $materiaEstrategiaRepository,
+                                            LineaTiempoEtapasRepository $lineaTiempoEtapasRepository,
+                                            JuzgadoRepository $juzgadoRepository,
+                                            CorteRepository $corteRepository): JsonResponse
+    {
+        $this->denyAccessUnlessGranted('edit','linea_tiempo');
+        if (!$this->contratoTieneEstrategiaCausa($contrato)) {
+            return $this->json(["exito"=>false,"mensaje"=>"El contrato no tiene una causa con la estrategia requerida."],403);
+        }
+
+        $letra = trim((string) $request->request->get('txtLetra'));
+        $rol = trim((string) $request->request->get('txtRol'));
+        $anio = trim((string) $request->request->get('txtAnio'));
+        if (($letra !== '' || $rol !== '' || $anio !== '') && ($letra === '' || $rol === '' || $anio === '')) {
+            return $this->json(["exito"=>false,"mensaje"=>"Debe completar letra, rol y año."],400);
+        }
+
+        $materiaEstrategia = $materiaEstrategiaRepository->find((int) $request->request->get('cboSubMateria'));
+        if (!$materiaEstrategia || !$materiaEstrategia->getEstrategiaJuridica()) {
+            return $this->json(["exito"=>false,"mensaje"=>"Debe seleccionar un servicio."],400);
+        }
+        if (!in_array((int) $materiaEstrategia->getEstrategiaJuridica()->getId(), self::ESTRATEGIAS_AGREGAR_CAUSA, true)) {
+            return $this->json(["exito"=>false,"mensaje"=>"Solo se pueden agregar causas de las estrategias permitidas."],403);
+        }
+
+        try {
+            $em = $this->getDoctrine()->getManager();
+            $causa = new Causa();
+            $causa->setEstado(1);
+            $causa->setAgenda($contrato->getAgenda());
+            $causa->setMateriaEstrategia($materiaEstrategia);
+            if ($letra !== '') {
+                $causa->setLetra($letra);
+                $causa->setRol($rol);
+                $causa->setAnio($anio);
+            }
+            $causa->setCausaNombre($request->request->get('txtCaratulado'));
+            $corteId = $request->request->get('corte');
+            if ($corteId) {
+                $causa->setCorte($corteRepository->find($corteId));
+            }
+            $juzgadoId = $request->request->get('juzgado');
+            if ($juzgadoId) {
+                $juzgado = $juzgadoRepository->find($juzgadoId);
+                $causa->setJuzgado($juzgado);
+                if ($juzgado && $juzgado->getCorte() != null) {
+                    $causa->setCorte($juzgado->getCorte());
+                }
+            }
+            $em->persist($causa);
+            $em->flush();
+
+            $lineaTiempo = $materiaEstrategia->getEstrategiaJuridica()->getLineaTiempo();
+            if ($lineaTiempo) {
+                $etapa = $lineaTiempoEtapasRepository->obtenerEtapaPendiente($causa->getId(), $lineaTiempo->getId());
+                if ($etapa) {
+                    $causa->setEtapaPendiente($etapa->getNombre());
+                    $em->persist($causa);
+                    $em->flush();
+                }
+            }
+            return $this->json(["exito"=>true,"id"=>$causa->getId()],200);
+        } catch (Exception $ex) {
             return $this->json(["exito"=>false,"mensaje"=>$ex->getMessage()],500);
         }
     }

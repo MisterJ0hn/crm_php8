@@ -5,9 +5,12 @@ namespace App\Entity;
 use App\Repository\AgendaRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
+use App\Security\Cifrado;
 use Doctrine\ORM\Mapping as ORM;
+use Doctrine\ORM\Event\PreUpdateEventArgs;
 
 #[ORM\Entity(repositoryClass: AgendaRepository::class)]
+#[ORM\HasLifecycleCallbacks]
 class Agenda
 {
     #[ORM\Id]
@@ -28,14 +31,28 @@ class Agenda
     #[ORM\ManyToOne(targetEntity: Usuario::class, inversedBy: 'agendas')]
     private $agendador;
 
-    #[ORM\Column(type: 'string', length: 255, nullable: true)]
+    /**
+     * nombreCliente, emailCliente y telefonoCliente se guardan cifrados (AES-256-GCM,
+     * ver App\Doctrine\EncryptedStringType / App\Security\Cifrado). Los getters/setters
+     * trabajan en texto plano. Para buscar por igualdad exacta se usan las columnas *_hash.
+     */
+    #[ORM\Column(type: 'encrypted_string', length: 255, nullable: true)]
     private $nombreCliente;
 
-    #[ORM\Column(type: 'string', length: 255, nullable: true)]
+    #[ORM\Column(type: 'string', length: 64, nullable: true)]
+    private $nombreClienteHash;
+
+    #[ORM\Column(type: 'encrypted_string', length: 255, nullable: true)]
     private $emailCliente;
 
-    #[ORM\Column(type: 'string', length: 255, nullable: true)]
+    #[ORM\Column(type: 'string', length: 64, nullable: true)]
+    private $emailClienteHash;
+
+    #[ORM\Column(type: 'encrypted_string', length: 255, nullable: true)]
     private $telefonoCliente;
+
+    #[ORM\Column(type: 'string', length: 64, nullable: true)]
+    private $telefonoClienteHash;
 
     #[ORM\Column(type: 'string', length: 255, nullable: true)]
     private $ciudadCliente;
@@ -629,5 +646,42 @@ class Agenda
     public function getAderesoStatusCodeReasignacion(): ?string
     {
         return $this->aderesoStatusCodeReasignacion;
+    }
+
+    public function getNombreClienteHash(): ?string
+    {
+        return $this->nombreClienteHash;
+    }
+
+    public function getEmailClienteHash(): ?string
+    {
+        return $this->emailClienteHash;
+    }
+
+    public function getTelefonoClienteHash(): ?string
+    {
+        return $this->telefonoClienteHash;
+    }
+
+    /** Calcula los hashes de búsqueda al crear (las propiedades aún son texto plano). */
+    #[ORM\PrePersist]
+    public function calcularHashesAlCrear(): void
+    {
+        $this->nombreClienteHash = Cifrado::hash($this->nombreCliente, 'nombre');
+        $this->emailClienteHash = Cifrado::hash($this->emailCliente, 'correo');
+        $this->telefonoClienteHash = Cifrado::hash($this->telefonoCliente, 'telefono');
+    }
+
+    /** Ver explicación del recomputeSingleEntityChangeSet en Cliente::calcularHashesAlActualizar(). */
+    #[ORM\PreUpdate]
+    public function calcularHashesAlActualizar(PreUpdateEventArgs $event): void
+    {
+        $this->calcularHashesAlCrear();
+
+        $em = $event->getEntityManager();
+        $em->getUnitOfWork()->recomputeSingleEntityChangeSet(
+            $em->getClassMetadata(self::class),
+            $this
+        );
     }
 }

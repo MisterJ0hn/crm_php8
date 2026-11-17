@@ -708,7 +708,7 @@ class ApiController extends BaseController
             $agenda->setFechaCarga($ahora);
             $agenda->setFechaAsignado(new \DateTime());
             $agenda->setAgendador($sistema);
-            $agenda->setObservacion($observacionStr);
+            $agenda->setObsFormulario($observacionStr);
             $agenda->setResultadista(true); // viene de la integración Resultadistas
             $em->persist($agenda);
             $em->flush();
@@ -718,7 +718,7 @@ class ApiController extends BaseController
             $observacion->setUsuarioRegistro($sistema);
             $observacion->setStatus($status);
             $observacion->setFechaRegistro(new \DateTime());
-            $observacion->setObservacion($observacionStr);
+            $observacion->setObservacion("-");
             $observacion->setSubStatus(null);
             $observacion->setAbogadoDestino($abogado);
             $em->persist($observacion);

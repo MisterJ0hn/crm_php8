@@ -142,6 +142,62 @@
                 </div>
             </div>
         </div>
+        {% if puedeAgregarCausa and is_granted("create", "linea_tiempo_agregar_causa") %}
+        <div class="card  collapsed-card">
+            <div class="card-header">
+                <h3 class="card-title">Agregar Causa</h3>
+                <div class="card-tools">
+                    <button type="button" class="btn btn-tool" data-card-widget="collapse"><i class="fas fa-plus"></i>
+                    </button>                
+                </div>
+            </div>
+            <div class="card-body">
+                
+                <div class="row" id="frmAgregarCausa">
+                    <div class="col-sm-12 col-md-4 mt-1">
+                        <select name="cboSubMateria" class="form-control">
+                            <option value="">Seleccione Servicio</option>
+                            {% for servicio in servicios %}
+                                {% if servicio.estrategiaJuridica.id in [4, 61] %}
+                                <option value="{{servicio.id}}">{{servicio.estrategiaJuridica}}</option>
+                                {% endif %}
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-sm-12 col-md-8 mt-1">
+                        <div class="input-group">
+                            <div class="input-group-prepend lt-letras">
+                                <input type="text" name="txtLetra" class="form-control" placeholder="Letra" size="3" maxlength="10">
+                            </div>
+                            <div class="input-group-prepend"><span class="input-group-text">-</span></div>
+                            <input type="text" name="txtRol" class="form-control" placeholder="N°" size="6" maxlength="255">
+                            <div class="input-group-prepend"><span class="input-group-text">-</span></div>
+                            <input type="text" name="txtAnio" class="form-control" placeholder="Año" size="4" maxlength="4">
+                        </div>
+                    </div>
+                    <div class="col-sm-12 col-md-6 mt-1">
+                        <select name="corte" class="form-control lt-corte">
+                            <option value="">Seleccione Corte</option>
+                            {% for corte in cortes %}
+                                <option value="{{corte.corte.id}}">{{corte.corte.nombre}}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-sm-12 col-md-6 mt-1">
+                        <select name="juzgado" class="form-control lt-juzgado">
+                            <option value="">Seleccione Tribunal</option>
+                        </select>
+                    </div>
+                    <div class="col-sm-12 col-md-11 mt-1">
+                        <input type="text" name="txtCaratulado" class="form-control" placeholder="Caratulado" maxlength="100">
+                    </div>
+                    <div class="col-sm-12 col-md-1 mt-1">
+                        <button type="button" class="btn btn-primary" onclick="agregarCausaLT()"><i class="fas fa-plus"></i></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
         <div class="card">
             <div class="card-body table-responsive pad">
                 <table class="table table-head-fixed text-nowrap table-striped table-sm">
@@ -260,7 +316,6 @@
     </div>
 </div>
 
- 
 
 <div class="modal fade" id="exampleModal" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-xl">
@@ -1293,6 +1348,49 @@ function renderizarAnexosMovimiento(movId)
 
         
 }
+{% if puedeAgregarCausa and is_granted("edit", "linea_tiempo") %}
+$(".lt-corte").on("change",function(){
+    var corte=$(this).val();
+    if(!corte){
+        $(".lt-juzgado").html('<option value="">Seleccione Tribunal</option>');
+        return;
+    }
+    $.ajax({
+        url:"/juzgado_cuenta/"+corte+"/corte_combo",
+        type:"post",
+        dataType:"html",
+        success:function(data){ $(".lt-juzgado").html(data); }
+    });
+});
+$.ajax({
+    url:"/materia/{{materiaId}}/causa_letras",
+    type:"get",
+    dataType:"json",
+    success:function(letras){
+        var s=$('<select name="txtLetra" class="form-control"><option value="">Letra</option></select>');
+        $.each(letras,function(i,l){ s.append($('<option>').val(l).text(l)); });
+        $(".lt-letras").html(s);
+    }
+});
+function agregarCausaLT(){
+    $.ajax({
+        url:"{{ path('contrato_linea_tiempo_agregar_causa', {'id': contrato.id}) }}",
+        type:"post",
+        data:$("#frmAgregarCausa :input").serialize(),
+        success:function(response){
+            if(response.exito){
+                window.location.reload();
+            }else{
+                alert(response.mensaje);
+            }
+        },
+        error:function(xhr){
+            var m=(xhr.responseJSON && xhr.responseJSON.mensaje) ? xhr.responseJSON.mensaje : "Error al agregar la causa.";
+            alert(m);
+        }
+    });
+}
+{% endif %}
 {% if is_granted("edit", "linea_tiempo")  %}
 function eliminarCausa(id){
     if(confirm("Seguro que desea eliminar esta causa?.")){

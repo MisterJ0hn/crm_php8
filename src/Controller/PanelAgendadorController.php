@@ -2,6 +2,7 @@
 
 namespace App\Controller;
 
+use App\Security\Cifrado;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use App\Entity\Agenda;
 use App\Entity\AgendaObservacion;
@@ -597,20 +598,20 @@ class PanelAgendadorController extends BaseController
         $rut=$agenda->getRutCliente();
         
         if(null!=$telefono && trim($telefono)!=""){
-            $sql=" (a.telefonoCliente='$telefono' or a.telefonoRecadoCliente='$telefono' ) ";
+            $sql=" (a.telefonoClienteHash='".Cifrado::hash($telefono,'telefono')."' or a.telefonoRecadoCliente='$telefono' ) ";
         }
 
         if(null!=$telefonoRecado && trim($telefonoRecado)!=""){
             if(null!=$telefono && trim($telefono)!=""){
               
-                $sql1=" and (a.telefonoCliente='$telefonoRecado' or a.telefonoRecadoCliente='$telefonoRecado' ) ";
+                $sql1=" and (a.telefonoClienteHash='".Cifrado::hash($telefonoRecado,'telefono')."' or a.telefonoRecadoCliente='$telefonoRecado' ) ";
             }else{
-                $sql1="  (a.telefonoCliente='$telefonoRecado' or a.telefonoRecadoCliente='$telefonoRecado' ) ";
+                $sql1="  (a.telefonoClienteHash='".Cifrado::hash($telefonoRecado,'telefono')."' or a.telefonoRecadoCliente='$telefonoRecado' ) ";
             }
             
         }
         if(null!=$correo && trim($correo)!=""){
-            $sql1.=" or a.emailCliente='$correo' ";
+            $sql1.=" or a.emailClienteHash='".Cifrado::hash($correo,'correo')."' ";
         }
         if(trim($rut)!=""){
             $sql1.=" or a.rutCliente='$rut' ";

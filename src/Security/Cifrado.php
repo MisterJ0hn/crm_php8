@@ -126,6 +126,8 @@ class Cifrado
                 return $valor;
             case 'telefono':
                 return preg_replace('/\D+/', '', $valor);
+            case 'nombre':
+                return mb_strtolower(trim(preg_replace('/\s+/u', ' ', $valor)));
             case 'correo':
                 return mb_strtolower(trim($valor));
             default:

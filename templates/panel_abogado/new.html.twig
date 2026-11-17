@@ -96,6 +96,13 @@
                     <label>{{agenda.status}}</label>
                     
                 </div>
+                 <div class="col-sm-12 col-md-4">
+                    <div class="p-2">
+                    <button type="button" class="btn btn-primary " data-toggle="modal" data-target="#MasInformacion">
+                    Mas Información
+                    </button>
+                    </div>
+                </div>
               <!--  <div class="col-sm-12 col-md-3">
                     <small class="text-muted">Contacto Canal</small><br>
                     <label>{{agenda.agendaContacto}}</label>
@@ -302,6 +309,25 @@
     </div>
 </div>
 
+  <!-- Modal -->
+<div class="modal fade" id="MasInformacion" data-backdrop="static" data-keyboard="false" tabindex="-1" aria-labelledby="MasInformacionLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="MasInformacionLabel">Mas Información</h5>
+          <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+            <span aria-hidden="true">&times;</span>
+          </button>
+        </div>
+        <div class="modal-body">
+          {{ agenda.ObsFormulario|raw }}
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
 <script>
 
        

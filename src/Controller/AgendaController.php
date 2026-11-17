@@ -2,6 +2,7 @@
 
 namespace App\Controller;
 
+use App\Security\Cifrado;
 use App\Entity\Agenda;
 use App\Entity\AgendaStatus;
 use App\Entity\Cuenta;
@@ -97,11 +98,11 @@ class AgendaController extends BaseController
             $telefonoRecado= $form->getData()->getTelefonoRecadoCliente();
             $canal=$agenda->getCanal()->getNombre();
             if( $telefono != null && trim($telefono)!="" ){
-                $sql=" (a.telefonoCliente='$telefono' or a.telefonoRecadoCliente='$telefono' ) ";
+                $sql=" (a.telefonoClienteHash='".Cifrado::hash($telefono,'telefono')."' or a.telefonoRecadoCliente='$telefono' ) ";
             }
 
             if($telefonoRecado != null && trim($telefonoRecado)!="" ){
-                $sql1=" and (a.telefonoCliente='$telefonoRecado' or a.telefonoRecadoCliente='$telefonoRecado' ) ";
+                $sql1=" and (a.telefonoClienteHash='".Cifrado::hash($telefonoRecado,'telefono')."' or a.telefonoRecadoCliente='$telefonoRecado' ) ";
             }
 
             $registrar=true;
@@ -324,7 +325,7 @@ class AgendaController extends BaseController
      #[Route(path: '/{telefono}/validartelefonoagenda', name: 'agenda_validartelefono', methods: ['GET', 'POST'])]
     public function validarTelefonoAgenda(string $telefono,AgendaRepository $agendaRepository, ContratoRepository $contratoRepository): JsonResponse{
         if(trim($telefono)!=""){
-            $sql=" (a.telefonoCliente='$telefono' or a.telefonoRecadoCliente='$telefono' ) ";
+            $sql=" (a.telefonoClienteHash='".Cifrado::hash($telefono,'telefono')."' or a.telefonoRecadoCliente='$telefono' ) ";
         }
 
         $registrar=true;

@@ -346,7 +346,15 @@ class ReporteRepository extends ServiceEntityRepository
 
         $sql .= " ORDER BY a.id ASC, ao3.fecha_registro ASC";
 
-        return $conn->fetchAllAssociative($sql, $params);
+        $filas = $conn->fetchAllAssociative($sql, $params);
+
+        // nombre_cliente está cifrado en la base (SQL crudo no pasa por EncryptedStringType)
+        foreach ($filas as &$fila) {
+            $fila['nombre_cliente'] = \App\Security\Cifrado::decrypt($fila['nombre_cliente']);
+        }
+        unset($fila);
+
+        return $filas;
     }
 
     /**
