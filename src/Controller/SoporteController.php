@@ -261,14 +261,25 @@ class SoporteController extends BaseController
                 return 'Uno de los adjuntos llegó incompleto. Intente nuevamente.';
             }
 
+            //solo imagenes o pdf; el pdf se verifica por su firma, no solo por el mime declarado
+            $mime = strtolower($adjunto['tipo_mime']);
+            if($mime === 'application/pdf'){
+                $inicio = base64_decode(substr($adjunto['contenido_base64'], 0, 16), true);
+                if($inicio === false || strpos($inicio, '%PDF') !== 0){
+                    return 'El archivo "'.$adjunto['nombre'].'" no es un PDF válido.';
+                }
+            }elseif(strpos($mime, 'image/') !== 0){
+                return 'El archivo "'.$adjunto['nombre'].'" no es una imagen ni un PDF.';
+            }
+
             $bytes = strlen($adjunto['contenido_base64']) * 0.75;
             if($bytes > self::TAMANO_MAX_IMAGEN){
-                return 'La imagen "'.$adjunto['nombre'].'" supera el límite de 3 MB por archivo.';
+                return 'El archivo "'.$adjunto['nombre'].'" supera el límite de 3 MB por archivo.';
             }
 
             $totalBytes += $bytes;
             if($totalBytes > self::TAMANO_MAX_TOTAL_ADJUNTOS){
-                return 'El total de imágenes adjuntas supera el límite de 10 MB.';
+                return 'El total de archivos adjuntos supera el límite de 10 MB.';
             }
         }
 

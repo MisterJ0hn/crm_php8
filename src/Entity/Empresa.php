@@ -36,6 +36,18 @@ class Empresa
     #[ORM\Column(type: 'datetime')]
     private $fechaVigencia;
 
+    #[ORM\Column(type: "string", length: 255, nullable: true)]
+    private $edapiKey;
+
+    #[ORM\Column(type: "string", length: 255, nullable: true)]
+    private $edapiClienteGuid;
+
+    #[ORM\Column(type: "boolean", options: ["default" => false])]
+    private bool $lexflowHabilitado = false;
+
+    #[ORM\Column(type: "boolean", options: ["default" => false])]
+    private bool $lexflowSoloCrm = false;
+
     #[ORM\OneToMany(targetEntity: Cuenta::class, mappedBy: 'empresa')]
     private $cuentas;
 
@@ -726,6 +738,54 @@ class Empresa
                 $ticket->setEmpresa(null);
             }
         }
+
+        return $this;
+    }
+
+    public function getEdapiKey(): ?string
+    {
+        return $this->edapiKey;
+    }
+
+    public function setEdapiKey(?string $edapiKey): self
+    {
+        $this->edapiKey = $edapiKey;
+
+        return $this;
+    }
+
+    public function getEdapiClienteGuid(): ?string
+    {
+        return $this->edapiClienteGuid;
+    }
+
+    public function setEdapiClienteGuid(?string $edapiClienteGuid): self
+    {
+        $this->edapiClienteGuid = $edapiClienteGuid;
+
+        return $this;
+    }
+
+    public function isLexflowHabilitado(): bool
+    {
+        return $this->lexflowHabilitado;
+    }
+
+    public function setLexflowHabilitado(bool $lexflowHabilitado): self
+    {
+        $this->lexflowHabilitado = $lexflowHabilitado;
+
+        return $this;
+    }
+
+    public function isLexflowSoloCrm(): bool
+    {
+        return $this->lexflowSoloCrm;
+    }
+
+    public function setLexflowSoloCrm(bool $lexflowSoloCrm): self
+    {
+        $this->lexflowSoloCrm = $lexflowSoloCrm;
 
         return $this;
     }

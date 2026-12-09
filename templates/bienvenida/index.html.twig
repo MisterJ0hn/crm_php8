@@ -1,0 +1,106 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Bienvenida{% endblock %}
+
+
+{% block body %}
+{% set hora = 'now'|date('G')|number_format(0, '', '') %}
+{% set saludo = hora < 12 ? 'Buenos días' : (hora < 20 ? 'Buenas tardes' : 'Buenas noches') %}
+{% set meses = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'] %}
+{% set dias = ['domingo','lunes','martes','miércoles','jueves','viernes','sábado'] %}
+{% set nombre = app.user.nombre|default('') %}
+
+<style>
+.bv-wrap { max-width: 980px; margin: 0 auto; padding: 24px 0; }
+
+.bv-hero {
+    position: relative;
+    overflow: hidden;
+    border: 0;
+    border-radius: 18px;
+    color: #fff;
+    background: linear-gradient(135deg, #243b64 0%, #31558c 55%, #4a7bc4 100%);
+    box-shadow: 0 10px 30px rgba(36, 59, 100, .25);
+}
+.bv-hero::before, .bv-hero::after {
+    content: ""; position: absolute; border-radius: 50%;
+    background: rgba(255, 255, 255, .07);
+}
+.bv-hero::before { width: 320px; height: 320px; right: -80px; top: -120px; }
+.bv-hero::after  { width: 200px; height: 200px; right: 140px; bottom: -110px; }
+.bv-hero .card-body { position: relative; z-index: 1; padding: 44px 44px 40px; }
+
+.bv-fecha {
+    display: inline-block; font-size: 13px; letter-spacing: .4px;
+    background: rgba(255, 255, 255, .15);
+    padding: 5px 14px; border-radius: 20px; margin-bottom: 18px;
+}
+.bv-hero h1 { font-size: 36px; font-weight: 600; margin: 0 0 6px; }
+.bv-hero h2 { font-size: 22px; font-weight: 300; margin: 0; opacity: .9; }
+.bv-hero p  { margin: 18px 0 0; font-size: 14px; opacity: .75; }
+
+.bv-title {
+    margin: 34px 0 14px; font-size: 12px; font-weight: 600;
+    letter-spacing: 1.2px; text-transform: uppercase; color: #8795ab;
+}
+
+.bv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
+.bv-card {
+    display: flex; align-items: center; gap: 14px;
+    background: #fff; border: 1px solid #e6ecf4; border-radius: 14px;
+    padding: 18px; color: #243b64; text-decoration: none;
+    transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+.bv-card:hover {
+    transform: translateY(-3px); text-decoration: none; color: #243b64;
+    border-color: #b9cdea; box-shadow: 0 8px 20px rgba(49, 85, 140, .13);
+}
+.bv-icon {
+    flex: 0 0 46px; height: 46px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 19px; background: #e9f0fb; color: #31558c;
+}
+.bv-card strong { display: block; font-size: 15px; font-weight: 600; }
+.bv-card small  { color: #8795ab; font-size: 12px; }
+
+@media (max-width: 576px) {
+    .bv-hero .card-body { padding: 30px 24px; }
+    .bv-hero h1 { font-size: 28px; }
+}
+</style>
+
+<div class="bv-wrap">
+
+    <div class="card bv-hero">
+        <div class="card-body">
+            <span class="bv-fecha">
+                <i class="far fa-calendar-alt mr-1"></i>
+                {{ dias['now'|date('w')] }} {{ 'now'|date('j') }} de {{ meses[('now'|date('n')) - 1] }} de {{ 'now'|date('Y') }}
+            </span>
+            <h1>{{ saludo }}{% if nombre %}, {{ nombre }}{% endif %}</h1>
+            <h2>Nos alegra tenerte de vuelta.</h2>
+            <p>Elige un acceso rápido o usa el menú lateral para continuar.</p>
+        </div>
+    </div>
+
+    {% if accesos|length > 0 %}
+        <div class="bv-title">Accesos rápidos</div>
+        <div class="bv-grid">
+            {% for a in accesos %}
+                <a class="bv-card" href="{{ a.url }}">
+                    <span class="bv-icon"><i class="{{ a.icono }}"></i></span>
+                    <span>
+                        <strong>{{ a.titulo }}</strong>
+                        {% if a.desc %}<small>{{ a.desc }}</small>{% endif %}
+                    </span>
+                </a>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+</div>
+{% endblock %}
+
+{% block javascripts %}
+    {{ parent() }}
+{% endblock %}

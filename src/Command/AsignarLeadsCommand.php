@@ -21,6 +21,8 @@ use Symfony\Component\Console\Style\SymfonyStyle;
 use Twig\Environment;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use App\Service\Movatec;
+use App\Security\Cifrado;
+use Doctrine\DBAL\Connection;
 
 
 #[AsCommand(name: 'app:asignar-leads')]
@@ -55,6 +57,10 @@ class AsignarLeadsCommand extends Command
         foreach($agendas as $agenda){
             
             $io->note(sprintf(" agenda: %s",$agenda->getId()));
+
+            // Los leads llegan por los endpoints con nombre/correo/teléfono en texto plano:
+            // se cifran (y se calculan sus hashes) antes de asignarlos.
+            $this->cifrarDatosAgenda($entityManager->getConnection(), $agenda->getId());
             //seleccionamos la Cuenta de esta agenda y buscamos los agendadores disponibles
             if($agenda->getCampania() == 'FDTC120225 NOTTFO2'){ //JRM:27-02-2025 - Si la compania es NOTTFO2 asignamos a los agendadores 23873 y 23860 (Ana y Gloria)
                 $agendadores=$em->getRepository(Usuario::class)->findBy(['id'=>[23873,23845]]);
@@ -162,5 +168,43 @@ class AsignarLeadsCommand extends Command
 
         return 0;
     }
-    
+
+    /**
+     * Cifra nombre_cliente/email_cliente/telefono_cliente de la agenda si aún están en
+     * texto plano y deja calculados sus hashes de búsqueda. Usa DBAL directo porque el
+     * ORM solo escribe los campos que cambian, y estos no cambian a ojos de Doctrine.
+     * Es idempotente: si ya están cifrados no los toca.
+     */
+    private function cifrarDatosAgenda(Connection $conexion, int $agendaId): void
+    {
+        $fila = $conexion->fetchAssociative(
+            'SELECT nombre_cliente, email_cliente, telefono_cliente,
+                    nombre_cliente_hash, email_cliente_hash, telefono_cliente_hash
+             FROM agenda WHERE id = ?',
+            [$agendaId]
+        );
+
+        if (!$fila) {
+            return;
+        }
+
+        $plano = static fn (?string $v): ?string => Cifrado::pareceCifrado($v) ? Cifrado::decrypt($v) : $v;
+        $nombre = $plano($fila['nombre_cliente']);
+        $email = $plano($fila['email_cliente']);
+        $telefono = $plano($fila['telefono_cliente']);
+
+        $datos = [
+            'nombre_cliente' => Cifrado::pareceCifrado($fila['nombre_cliente']) ? null : Cifrado::encrypt($nombre),
+            'email_cliente' => Cifrado::pareceCifrado($fila['email_cliente']) ? null : Cifrado::encrypt($email),
+            'telefono_cliente' => Cifrado::pareceCifrado($fila['telefono_cliente']) ? null : Cifrado::encrypt($telefono),
+            'nombre_cliente_hash' => $fila['nombre_cliente_hash'] ?? Cifrado::hash($nombre, 'nombre'),
+            'email_cliente_hash' => $fila['email_cliente_hash'] ?? Cifrado::hash($email, 'correo'),
+            'telefono_cliente_hash' => $fila['telefono_cliente_hash'] ?? Cifrado::hash($telefono, 'telefono'),
+        ];
+        $datos = array_filter($datos, static fn ($v) => $v !== null);
+
+        if (!empty($datos)) {
+            $conexion->update('agenda', $datos, ['id' => $agendaId]);
+        }
+    }
 }

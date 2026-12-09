@@ -64,6 +64,11 @@
         {{ render(controller('App\\Controller\\TicketController::resumen', {'ticketEstado':status,'fechainicio':dateInicio,'fechafin':dateFin,'compania':bCompania,'filtro':'','totalStatus':total,'tipoFecha':tipoFecha,'origen':origen,'folio':bFolio,'perfil':bPerfil})) }}
 {% endif %}
 </section>
+<div class="mb-2 text-right">
+    <a href="{{ path('app_ticket_index', app.request.query.all|merge({'export': 1, 'page': null})) }}" class="btn btn-success btn-sm">
+        <i class="fas fa-file-excel"></i> Descargar Excel
+    </a>
+</div>
 <div class="card">
     <div class="card-body">
 

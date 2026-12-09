@@ -23,6 +23,7 @@ class ConfiguracionType extends AbstractType
                     'text-ligth'    => 'text-ligth',
                 ],
             ])
+            ->add('deudaMinima')
         ;
     }
 

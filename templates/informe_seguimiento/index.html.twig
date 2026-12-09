@@ -192,18 +192,10 @@
                     </div>
                     <div class="row">
                         
-                        <spam>Agendados: <strong>
-                        {% for total in total_agendado %}
-                            {{total['agendados']|number_format(0,',','.')}}
-                        {% endfor %}
-                        </strong></spam>
+                        <spam>Agendados: <strong>{{total_agendado|number_format(0,',','.')}}</strong></spam>
 
                         <p> - </p>
-                        {% set totalAgendaCount = 0 %}
-                        {% for total in total_agenda %}
-                            {% set totalAgendaCount = totalAgendaCount + 1 %}
-                        {% endfor %}
-                        <spam>Prospectos: <strong>{{totalAgendaCount|number_format(0,',','.')}}</strong></spam>
+                        <spam>Prospectos: <strong>{{total_prospectos|number_format(0,',','.')}}</strong></spam>
                     </div>
                 </div>
             </div>
@@ -312,12 +304,7 @@
                     </div>
                     <div class="row">
                         <spam>Total Leads: <strong>
-                        {% set total = 0 %}
-                        {% for total_lead in total_leads %}
-                          {% set total = total + total_lead['valor'] %}
-                        {% endfor %}
-
-                        {{total|number_format(0,',','.')}}
+                        {{total_leads|number_format(0,',','.')}}
                         </strong></spam>
 
                         <p> - </p>

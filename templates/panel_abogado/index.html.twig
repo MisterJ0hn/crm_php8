@@ -84,6 +84,7 @@
                 <th>{{ knp_pagination_sortable(agendas, 'Compañia', 'cuenta.nombre') }} {% if agendas.isSorted('cuenta.nombre') %} <i class="fas fa-sort"></i>{% endif %}</th>
                 <th>{{ knp_pagination_sortable(agendas, 'Canal', 'campania') }} {% if agendas.isSorted('campania') %} <i class="fas fa-sort"></i>{% endif %}</th>
                 <th>{{ knp_pagination_sortable(agendas, 'Status', 'status') }} {% if agendas.isSorted('status') %} <i class="fas fa-sort"></i>{% endif %}</th>
+                 <th>{{ knp_pagination_sortable(agendas, 'Origen', 'resultadista') }} {% if agendas.isSorted('resultadista') %} <i class="fas fa-sort"></i>{% endif %}</th>
                 <th>Gestionar</th>
                 <th>{{ knp_pagination_sortable(agendas, 'Agendador', 'agendador.nombre') }} {% if agendas.isSorted('agendador.nombre') %} <i class="fas fa-sort"></i>{% endif %}</th>
                 <th>{{ knp_pagination_sortable(agendas, 'Reunión', 'reunion') }} {% if agendas.isSorted('reunion') %} <i class="fas fa-sort"></i>{% endif %}</th>
@@ -94,7 +95,7 @@
                 <th>Fecha Carga</th>
                 <th>Fecha Asignado</th>
                 <th>Fecha Contrato</th>
-                <th><p class="text-success" style="margin-top: 1rem;margin-bottom: 0;"><i class="fab fa-whatsapp"></i></p></th>
+                
             </tr>
         </thead>
         <tbody>
@@ -104,6 +105,7 @@
                 <td>{{ agenda.cuenta.nombre }}</td>
                 <td>{{ agenda.campania }}</td>
                 <td>{{ agenda.status }}</td>
+                <td>{{ agenda.resultadista==1 ? 'API-R':'OTRO'}}</td>
                 <td align="center"><a href="{{path('panel_abogado_new',{'id':agenda.id})}}" class="btn"><i class="far fa-paper-plane"></i></a></td>
                 <td>{{ agenda.agendador.nombre }}</td>
                 <td>{{ agenda.reunion }}</td>
@@ -114,13 +116,7 @@
                 <td>{{ agenda.fechaCarga ? agenda.fechaCarga|date('d-m-Y H:i') : '' }}</td>
                 <td>{{ agenda.fechaAsignado ? agenda.fechaAsignado|date('d-m-Y H:i') : '' }}</td>
                 <td>{{ agenda.fechaContrato ? agenda.fechaContrato|date('d-m-Y H:i') : '' }}</td>
-                 <td>{% if agenda.aderesoStatusCodeReasignacion == '200'    %}
-                    <p class="text-success"><i class="fab fa-whatsapp"></i></p>
-                {% endif %}
-                {% if agenda.aderesoStatusCodeReasignacion == '207'    %}
-                    <p class="text-black-50"><i class="fab fa-whatsapp"></i></p>
-                {% endif %}
-                </td>
+                 
             </tr>
         {% else %}
             <tr>

@@ -93,6 +93,7 @@
                 <th>{{ knp_pagination_sortable(agendas, 'Compañia', 'cuenta') }} {% if agendas.isSorted('cuenta') %} <i class="fas fa-sort"></i>{% endif %}</th>
                 <th>{{ knp_pagination_sortable(agendas, 'Canal', 'campania') }} {% if agendas.isSorted('campania') %} <i class="fas fa-sort"></i>{% endif %}</th>
                 <th>{{ knp_pagination_sortable(agendas, 'Status', 'status') }} {% if agendas.isSorted('status') %} <i class="fas fa-sort"></i>{% endif %}</th>
+                <th>{{ knp_pagination_sortable(agendas, 'Origen', 'resultadista') }} {% if agendas.isSorted('resultadista') %} <i class="fas fa-sort"></i>{% endif %}</th>
                 {% if status is not null %}
                     <th>{{ knp_pagination_sortable(agendas, 'Sub Status', 'subStatus') }} {% if agendas.isSorted('subStatus') %} <i class="fas fa-sort"></i>{% endif %}</th>
                
@@ -107,7 +108,7 @@
                 <th>{{ knp_pagination_sortable(agendas, 'Fecha Carga', 'fechaCarga') }} {% if agendas.isSorted('fechaCarga') %} <i class="fas fa-sort"></i>{% endif %}</th>
                 <th>{{ knp_pagination_sortable(agendas, 'Fecha Asignado', 'fechaAsignado') }} {% if agendas.isSorted('fechaAsignado') %} <i class="fas fa-sort"></i>{% endif %}</th>
                 <th>{{ knp_pagination_sortable(agendas, 'Fecha Contrato', 'fechaContrato') }} {% if agendas.isSorted('fechaContrato') %} <i class="fas fa-sort"></i>{% endif %}</th>
-                <th><p class="text-success" style="margin-top: 1rem;margin-bottom: 0;"><i class="fab fa-whatsapp"></i></p></th>
+                
             </tr>
         </thead>
         <tbody>
@@ -117,6 +118,7 @@
                 <td>{{ agenda.cuenta.nombre|default('') }}</td>
                 <td>{{ agenda.campania }}</td>
                 <td>{{ agenda.status }}</td>
+                <td>{{ agenda.resultadista==1 ? 'API-R':'OTRO'}}</td>
                  {% if status is not null %}
                 <td>{% for observacion in agenda.agendaObservacions %}
                     {% if observacion.subStatus is not null %}
@@ -145,13 +147,7 @@
                     <a href="{{ path('panel_agendador_edit', {'id': agenda.id}) }}" class="btn btn-warning"><i class="fas fa-edit"></i></a>
                     </div>
                 </td>-->
-                <td>{% if agenda.aderesoStatusCode == '200'   %}
-                    <p class="text-success"><i class="fab fa-whatsapp"></i></p>
-                {% endif %}
-                {% if agenda.aderesoStatusCode == '207'   %}
-                    <p class="text-black-50"><i class="fab fa-whatsapp"></i></p>
-                {% endif %}
-                </td>
+                
             </tr>
         {% else %}
             <tr>

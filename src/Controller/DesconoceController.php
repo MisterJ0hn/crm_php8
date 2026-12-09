@@ -264,7 +264,19 @@ class DesconoceController  extends BaseController{
                         }
                         $entityManager->persist($cuota);
                         $entityManager->flush();
+
+
                     }
+                }
+
+                $primeraCuotaVigente=$cuotaRepository->findOneByPrimeraVigente($contrato->getId());
+                if($primeraCuotaVigente != null ){                   
+                    $contrato->setProximoVencimiento($primeraCuotaVigente->getFechaPago());
+                    $dias_morosidad = $primeraCuotaVigente->getFechaPago()->diff(new \DateTime())->days;
+                    $contrato->setDiasMorosidad($dias_morosidad);
+                    $entityManager->persist($contrato);
+                    $entityManager->flush();
+
                 }
             }
             $observacion=new AgendaObservacion();

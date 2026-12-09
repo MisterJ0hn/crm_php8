@@ -33,39 +33,52 @@ class CifrarDatosAgendaCommand extends Command
     {
         $io = new SymfonyStyle($input, $output);
 
-        $filas = $this->conexion->fetchAllAssociative(
-            'SELECT id, nombre_cliente, email_cliente, telefono_cliente,
-                    nombre_cliente_hash, email_cliente_hash, telefono_cliente_hash
-             FROM agenda'
-        );
-
-        $io->text(sprintf('agenda: %d filas encontradas.', count($filas)));
-        $progreso = $io->createProgressBar(count($filas));
+        // Se procesa en lotes por id (keyset) para no cargar toda la tabla en memoria.
+        $total = (int) $this->conexion->fetchOne('SELECT COUNT(*) FROM agenda');
+        $io->text(sprintf('agenda: %d filas encontradas.', $total));
+        $progreso = $io->createProgressBar($total);
         $actualizadas = 0;
+        $ultimoId = 0;
+        $tamanoLote = 1000;
+        $cantidad = 0;
 
-        foreach ($filas as $fila) {
-            $nombre = $this->obtenerPlano($fila['nombre_cliente']);
-            $email = $this->obtenerPlano($fila['email_cliente']);
-            $telefono = $this->obtenerPlano($fila['telefono_cliente']);
+        do {
+            $filas = $this->conexion->fetchAllAssociative(
+                'SELECT id, nombre_cliente, email_cliente, telefono_cliente,
+                        nombre_cliente_hash, email_cliente_hash, telefono_cliente_hash
+                 FROM agenda WHERE id > ? ORDER BY id ASC LIMIT ' . $tamanoLote,
+                [$ultimoId]
+            );
 
-            $datos = [
-                'nombre_cliente' => Cifrado::pareceCifrado($fila['nombre_cliente']) ? null : Cifrado::encrypt($nombre),
-                'email_cliente' => Cifrado::pareceCifrado($fila['email_cliente']) ? null : Cifrado::encrypt($email),
-                'telefono_cliente' => Cifrado::pareceCifrado($fila['telefono_cliente']) ? null : Cifrado::encrypt($telefono),
-                'nombre_cliente_hash' => $fila['nombre_cliente_hash'] ?? Cifrado::hash($nombre, 'nombre'),
-                'email_cliente_hash' => $fila['email_cliente_hash'] ?? Cifrado::hash($email, 'correo'),
-                'telefono_cliente_hash' => $fila['telefono_cliente_hash'] ?? Cifrado::hash($telefono, 'telefono'),
-            ];
+            $this->conexion->beginTransaction();
+            foreach ($filas as $fila) {
+                $ultimoId = (int) $fila['id'];
+                $nombre = $this->obtenerPlano($fila['nombre_cliente']);
+                $email = $this->obtenerPlano($fila['email_cliente']);
+                $telefono = $this->obtenerPlano($fila['telefono_cliente']);
 
-            $datos = array_filter($datos, static fn ($valor) => $valor !== null);
+                $datos = [
+                    'nombre_cliente' => Cifrado::pareceCifrado($fila['nombre_cliente']) ? null : Cifrado::encrypt($nombre),
+                    'email_cliente' => Cifrado::pareceCifrado($fila['email_cliente']) ? null : Cifrado::encrypt($email),
+                    'telefono_cliente' => Cifrado::pareceCifrado($fila['telefono_cliente']) ? null : Cifrado::encrypt($telefono),
+                    'nombre_cliente_hash' => $fila['nombre_cliente_hash'] ?? Cifrado::hash($nombre, 'nombre'),
+                    'email_cliente_hash' => $fila['email_cliente_hash'] ?? Cifrado::hash($email, 'correo'),
+                    'telefono_cliente_hash' => $fila['telefono_cliente_hash'] ?? Cifrado::hash($telefono, 'telefono'),
+                ];
 
-            if (!empty($datos)) {
-                $this->conexion->update('agenda', $datos, ['id' => $fila['id']]);
-                $actualizadas++;
+                $datos = array_filter($datos, static fn ($valor) => $valor !== null);
+
+                if (!empty($datos)) {
+                    $this->conexion->update('agenda', $datos, ['id' => $fila['id']]);
+                    $actualizadas++;
+                }
+
+                $progreso->advance();
             }
-
-            $progreso->advance();
-        }
+            $this->conexion->commit();
+            $cantidad = count($filas);
+            unset($filas);
+        } while ($cantidad === $tamanoLote);
 
         $progreso->finish();
         $io->newLine(2);

@@ -10,6 +10,7 @@ parameters:
     recaptcha_secret_key: '%env(RECAPTCHA_SECRET_KEY)%'
     url_root: '%kernel.project_dir%/public'
     env(URL_WEB): 'https://crm.ejam.cl'
+    edapi_url_defecto: 'https://edapi.temposoft.cl'
     url_web: '%env(URL_WEB)%'
     pdf_contratos: '/build/contratos/pdf/'
     logos_empresa: '%kernel.project_dir%/public/build/img/empresas/'
@@ -63,3 +64,7 @@ services:
 
     # Varios servicios antiguos reciben el contenedor completo (sólo servicios públicos, como antes).
     Symfony\Component\DependencyInjection\ContainerInterface: '@service_container'
+
+    App\Service\EdApiClient:
+        arguments:
+            $baseUrl: '%env(default:edapi_url_defecto:EDAPI_URL)%'

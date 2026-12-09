@@ -2,6 +2,7 @@
 
 namespace App\Controller;
 
+use App\Entity\ContratoEstadoSuscripcion;
 use App\Entity\ContratoHistoricoSuscripcion;
 use App\Entity\CuentaCorriente;
 use App\Entity\Cuota;
@@ -96,16 +97,18 @@ class VirtualPosApiController extends BaseController
             $lastName   = $partes[1] ?? '';
 
             $debits = [];
-            $contatosIds = array_map(fn($c) => $c->getId(), $contratos);
+            $contatosIds = array_map(fn($c) => ['id' => $c->getId(),'folio' => $c->getFolio()], $contratos);
+
+            //buscar todas las cuotas pendientes de los contratos del cliente
             $cuotas = $em->getRepository(Cuota::class)->createQueryBuilder('c')
                 ->where('c.contrato IN (:contratos)')
                 ->andWhere('c.monto > c.pagado OR c.pagado IS NULL')
                 ->andWhere('c.anular IS NULL OR c.anular = false')
-                ->setParameter('contratos', $contatosIds)
+                ->setParameter('contratos', array_column($contatosIds, 'id'))
                 ->orderBy('c.fechaPago', 'ASC')
                 ->getQuery()
                 ->getResult();
-
+            $cantidad_cuotas_vencidas = 0;
             foreach ($cuotas as $cuota) {
                 
                 if($this->esPagoPendiente($cuota, $em, $confRepo)){
@@ -128,19 +131,37 @@ class VirtualPosApiController extends BaseController
                             : null,
                         'lateFee'     => 0,
                     ];
+
+                    if($cuota->getFechaPago() < new \DateTime()) {                        
+                        $cantidad_cuotas_vencidas++;                        
+                    }
                 }
             }
             
-
-            $response = [
-                'client' => [
-                    'firstName' => $firstName,
-                    'lastName'  => $lastName,
-                    'phone'     => $primero->getCliente()->getTelefono(),
-                    'email'     => $primero->getCliente()->getCorreo(),
-                    'debits'    => $debits,
-                ],
-            ];
+            if($cantidad_cuotas_vencidas < 2 && count($contatosIds) ==1) {
+                $response = [
+                    'client' => [
+                        'firstName' => $firstName,
+                        'lastName'  => $lastName,
+                        'phone'     => $primero->getCliente()->getTelefono(),
+                        'email'     => $primero->getCliente()->getCorreo(),                                                
+                        'payAndSubscribe'=> true,
+                        'planId'=> $conf->getVirtualPosPlan(),
+                        'serviceId'=> $contatosIds[0]['folio'] ?? '',                    
+                        'debits'    => $debits,
+                    ],
+                ];
+            }else{
+                $response = [
+                    'client' => [
+                        'firstName' => $firstName,
+                        'lastName'  => $lastName,
+                        'phone'     => $primero->getCliente()->getTelefono(),
+                        'email'     => $primero->getCliente()->getCorreo(),                                                                                     
+                        'debits'    => $debits,
+                    ],
+                ]; 
+            }
 
             return $this->logAndReturn($em, $log, true, $response, 200);
 
@@ -201,6 +222,8 @@ class VirtualPosApiController extends BaseController
             $uuid        = (string) ($payment['uuid'] ?? '');
             $amount      = (int)   ($payment['amount'] ?? 0);
             $invoicesStr = (string) ($payment['invoices'] ?? '');
+            $payment_flow = (string) ($payment['payment_flow'] ?? '');
+            $subscription_id = (string) ($payment['subscription_id'] ?? '');
             $invoiceIds  = array_values(array_filter(array_map('trim', explode(',', $invoicesStr))));
 
             if (empty($invoiceIds)) {
@@ -341,7 +364,33 @@ class VirtualPosApiController extends BaseController
 
             if ($contrato) {
                 $log->setContrato($contrato);
+
+                if($payment_flow == 'PAY_AND_SUBSCRIBE' && $subscription_id) {
+                    $contrato->setSuscripcionId($subscription_id);
+                    $contrato->setContratoEstadoSuscripcion($em->getRepository(ContratoEstadoSuscripcion::class)->find(2));
+                    $contrato->setEstadoSuscripcion('ACTIVA');
+                    $contrato->setSesionSuscripcionActiva(0);
+                    $em->persist($contrato);
+
+                    $historicoSuscripcion = new ContratoHistoricoSuscripcion();
+                    $historicoSuscripcion->setContrato($contrato);
+                    $historicoSuscripcion->setFechaRegistro(new \DateTime(date("Y-m-d H:i:s")));
+                    $historicoSuscripcion->setExito(true);
+                    $historicoSuscripcion->setObservacion("La validación de la suscripción fue exitosa");
+                    $historicoSuscripcion->setSuscripcionId($subscription_id);
+                    $em->persist($historicoSuscripcion);
+                    // El pago y la suscripción deben quedar guardados antes de hablar con VirtualPos
+                    $em->flush();
+
+                    // Cargos hacia VirtualPos: nunca debe romper la respuesta, el pago ya fue registrado.
+                    try {
+                        $this->cargarCuotasPendientesVirtualPos($contrato, $subscription_id, $em, $confRepo);
+                    } catch (\Throwable $e) {
+                        $this->registrarLogCargos($em, $contrato, false, 'Cargar cuotas pendientes', ['error' => $e->getMessage()]);
+                    }
+                }
             }
+
 
             $responseData = ['success' => true, 'pago_id' => $pago->getId()];
             $em->flush();
@@ -387,6 +436,143 @@ class VirtualPosApiController extends BaseController
         $log->setResponse(json_encode($data));
         $em->persist($log);
         $em->flush();
+    }
+
+    private function registrarLogCargos(EntityManagerInterface $em, $contrato, bool $exito, string $request, array $response): void
+    {
+        try {
+            $log = new VirtualPosLog();
+            $log->setFechaRegistro(new \DateTime());
+            $log->setContrato($contrato);
+            $log->setExito($exito);
+            $log->setRequest($request);
+            $log->setResponse(json_encode($response));
+            $em->persist($log);
+            $em->flush();
+        } catch (\Throwable $e) {
+            // el log nunca debe interrumpir el flujo
+        }
+    }
+
+    /**
+     * Cuotas del contrato que aún deben cobrarse (saldo > 0, no anuladas).
+     */
+    private function obtenerCuotasPendientesContrato($contrato, EntityManagerInterface $em): array
+    {
+        return $em->getRepository(Cuota::class)->createQueryBuilder('c')
+            ->where('c.contrato = :contrato')
+            ->andWhere('c.monto > c.pagado OR c.pagado IS NULL')
+            ->andWhere('c.anular IS NULL OR c.anular = false')
+            ->setParameter('contrato', $contrato)
+            ->orderBy('c.fechaPago', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
+     * Genera en VirtualPos los cargos de todas las cuotas pendientes del contrato.
+     *
+     * Tolerante a cortes de conexión:
+     *  - cada cuota se guarda (invoiceId) apenas se crea, así un corte a mitad no pierde lo avanzado;
+     *  - antes de crear un cargo se consulta lo que ya existe en la suscripción (por fecha), para no
+     *    duplicar si VirtualPos creó el cargo pero la respuesta no llegó;
+     *  - al final se verifica contra VirtualPos y se reintenta hasta que todas estén cargadas
+     *    o se agoten los intentos (queda registrado en historial y log).
+     */
+    private function cargarCuotasPendientesVirtualPos($contrato, string $subscriptionId, EntityManagerInterface $em, ConfiguracionRepository $confRepo, int $maxIntentos = 3): void
+    {
+        $conf = $confRepo->find(1);
+        $virtualpos = new VirtualPos(
+            $conf->getVirtualPosApiKey(),
+            $conf->getVirtualPosSecretKey(),
+            $conf->getVirtualPosPlan(),
+            $conf->getVirtualPosUrl()
+        );
+        $estadosValidos = ['pendiente', 'pagado', 'procesando', 'rechazado'];
+
+        $cuotas = $this->obtenerCuotasPendientesContrato($contrato, $em);
+        $notas = [];
+        $faltantes = [];
+
+        for ($intento = 1; $intento <= $maxIntentos; $intento++) {
+            if ($intento > 1) {
+                usleep(1500000 * ($intento - 1)); // espera creciente antes de reintentar
+            }
+
+            // Cargos que ya existen en VirtualPos para esta suscripción
+            $charges = null;
+            try {
+                $resp = $virtualpos->recuperarSuscripcion($subscriptionId);
+                $charges = $resp['suscription']['charge_program'] ?? [];
+            } catch (\Throwable $e) {
+                $notas[] = "Intento $intento: no se pudo consultar la suscripción (" . $e->getMessage() . ")";
+            }
+
+            $faltantes = [];
+            foreach ($cuotas as $cuota) {
+                $em->refresh($cuota);
+                if ($cuota->getInvoiceId() != null) {
+                    continue;
+                }
+
+                try {
+                    // ¿Ya existe un cargo vigente con la misma fecha? (evita duplicados tras un corte)
+                    $invoiceId = null;
+                    if ($charges === null) {
+                        // Sin poder verificar lo existente no arriesgamos duplicar: se reintenta luego.
+                        $faltantes[] = $cuota;
+                        continue;
+                    }
+                    foreach ($charges as $charge) {
+                        if (in_array($charge['status'], $estadosValidos, true)
+                            && new \DateTime($charge['charge_date']) == $cuota->getFechaPago()
+                            && !$this->invoiceYaAsignado($charge['id'], $contrato, $em)) {
+                            $invoiceId = $charge['id'];
+                            break;
+                        }
+                    }
+
+                    if ($invoiceId === null) {
+                        $r = $virtualpos->crearCuota($cuota, $subscriptionId);
+                        $invoiceId = $r['response']['charge']['id'];
+                        $this->registrarLogCargos($em, $contrato, true, $r['request'], $r['response']);
+                    }
+
+                    $cuota->setInvoiceId((string) $invoiceId);
+                    $em->persist($cuota);
+                    $em->flush();
+                } catch (\Throwable $e) {
+                    $faltantes[] = $cuota;
+                    $this->registrarLogCargos($em, $contrato, false, 'Crear cargo cuota ' . $cuota->getNumero() . ' (intento ' . $intento . ')', ['error' => $e->getMessage()]);
+                }
+            }
+
+            if (empty($faltantes)) {
+                break;
+            }
+        }
+
+        $ok = empty($faltantes);
+        $detalle = $ok
+            ? 'Todas las cuotas pendientes (' . count($cuotas) . ') fueron cargadas en VirtualPos.'
+            : 'No se lograron cargar las cuotas N° ' . implode(', ', array_map(fn($c) => $c->getNumero(), $faltantes)) . ' tras ' . $maxIntentos . ' intentos. Requiere revisión.';
+
+        $historico = new ContratoHistoricoSuscripcion();
+        $historico->setContrato($contrato);
+        $historico->setFechaRegistro(new \DateTime());
+        $historico->setExito($ok);
+        $historico->setObservacion('<p>Pago y suscripción desde Portal de Pago (PAY_AND_SUBSCRIBE)</p><p>' . $detalle . '</p>'
+            . ($notas ? '<ul><li>' . implode('</li><li>', $notas) . '</li></ul>' : ''));
+        $historico->setSuscripcionId($subscriptionId);
+        $em->persist($historico);
+        $em->flush();
+
+        $this->registrarLogCargos($em, $contrato, $ok, 'Cargar cuotas pendientes - suscripción ' . $subscriptionId, ['resultado' => $detalle]);
+    }
+
+    private function invoiceYaAsignado(string $invoiceId, $contrato, EntityManagerInterface $em): bool
+    {
+        return $em->getRepository(Cuota::class)->findOneBy(['contrato' => $contrato, 'invoiceId' => $invoiceId]) !== null;
     }
 
     private function cancelarPagoVirtualPos(Cuota $cuota, EntityManagerInterface $em, ConfiguracionRepository $confRepo): void

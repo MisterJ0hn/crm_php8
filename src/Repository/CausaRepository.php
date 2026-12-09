@@ -179,6 +179,117 @@ class CausaRepository extends ServiceEntityRepository
                 ->getResult();
     }
 
+    // ───────────── Lexflow (edapi) ─────────────
+    // En el CRM la materia de una causa sale de materiaEstrategia->materia y los ids son por empresa:
+    // Suprema / Apelaciones / Penal se reconocen por el nombre de la materia.
+
+    public static function esSuprema(?string $materia): bool
+    {
+        return $materia !== null && stripos($materia, 'suprema') !== false;
+    }
+
+    public static function esApelaciones(?string $materia): bool
+    {
+        return $materia !== null && stripos($materia, 'apelaci') !== false;
+    }
+
+    /** Materia Penal: en Lexflow su rol se registra sin la letra/tipo (p. ej. "1071-2020", no "Exhorto-1071-2020"). */
+    public static function esPenal(?string $materia): bool
+    {
+        return $materia !== null && stripos($materia, 'penal') !== false;
+    }
+
+    private static function esApelacion(?string $materia): bool
+    {
+        return self::esSuprema($materia) || self::esApelaciones($materia);
+    }
+
+    /**
+     * Causas activas de la empresa con los datos que se cruzan con edapi.
+     *
+     * @return list<array{id:int,letra:?string,rol:?string,anio:?int,juzgado:?string,corte:?string,materia:?string}>
+     */
+    private function causasActivasLexflow(int $empresaId): array
+    {
+        return $this->createQueryBuilder('c')
+            ->select('c.id, c.letra, c.rol, c.anio, j.nombre AS juzgado, k.nombre AS corte, m.nombre AS materia')
+            ->join('c.agenda', 'a')
+            ->leftJoin('c.juzgado', 'j')
+            ->leftJoin('c.corte', 'k')
+            ->leftJoin('c.materiaEstrategia', 'me')
+            ->leftJoin('me.materia', 'm')
+            ->andWhere('a.empresa = :empresa')
+            ->andWhere('c.estado = 1')
+            ->setParameter('empresa', $empresaId)
+            ->getQuery()
+            ->getArrayResult();
+    }
+
+    /**
+     * Parámetros `roles` y `roles_origen` de los cortes de edapi (causas/cortes y estado-diario/cortes).
+     * - roles: causas de materia apelación, "rol-era|corte" (máx. 300).
+     * - roles_origen: causas de las demás materias (origen de las apelaciones), "rol|tribunal".
+     *
+     * @return array{roles:string,roles_origen:string}
+     */
+    public function rolesCortesParaEdapi(int $empresaId): array
+    {
+        $apelaciones = [];
+        foreach ($this->causasActivasLexflow($empresaId) as $f) {
+            if (!self::esApelacion($f['materia'])) {
+                continue;
+            }
+            // Apelaciones/Suprema se identifican solo por rol y era (año), sin letra: "rol-era|corte". Edapi exige
+            // rol numérico y era de 4 dígitos (si no, responde 422 a todo el listado), así que se omite lo que no cumpla.
+            $rol = trim((string) $f['rol']);
+            if (!ctype_digit($rol) || !preg_match('/^\d{4}$/', (string) $f['anio'])) {
+                continue;
+            }
+            $corte = trim(str_replace(',', ' ', (string) $f['corte']));
+            $apelaciones[$rol . '-' . $f['anio'] . ($corte !== '' ? '|' . $corte : '')] = true;
+        }
+
+        return [
+            'roles' => implode(',', array_slice(array_keys($apelaciones), 0, 300)),
+            'roles_origen' => $this->rolesParaEdapi($empresaId, false),
+        ];
+    }
+
+    /**
+     * Roles de las causas activas del CRM de la empresa, en el formato que espera
+     * edapi (parametro roles): "C-1234-2020|1° Juzgado Civil de Santiago,F-5-2024|...".
+     * Se omiten las causas sin letra, rol, año o juzgado porque no se pueden cruzar.
+     */
+    public function rolesParaEdapi(int $empresaId, ?bool $apelaciones = null): string
+    {
+        $roles = [];
+        foreach ($this->causasActivasLexflow($empresaId) as $f) {
+            if ($apelaciones !== null && self::esApelacion($f['materia']) !== $apelaciones) {
+                continue;
+            }
+            if (trim((string) $f['letra']) === '' || trim((string) $f['rol']) === '' || $f['anio'] === null || $f['juzgado'] === null) {
+                continue;
+            }
+            // Edapi compara el nombre exacto y usa el indicador ordinal "º" (el CRM guarda "°").
+            $tribunal = trim(str_replace([',', '°'], [' ', 'º'], $f['juzgado']));
+            if (self::esPenal($f['materia'])) {
+                // Penal: solo el rol (el filtro `rol|tribunal` de edapi deja fuera las causas penales).
+                $roles[self::rolParaEdapi($f['letra'], $f['rol'], $f['anio'], true)] = true;
+                continue;
+            }
+            $roles[self::rolParaEdapi($f['letra'], $f['rol'], $f['anio'], false) . '|' . $tribunal] = true;
+        }
+        return implode(',', array_keys($roles));
+    }
+
+    /** Rol como lo registra Lexflow: "LETRA-rol-año", o solo "rol-año" en Penal. */
+    public static function rolParaEdapi(?string $letra, $rol, $anio, bool $penal): string
+    {
+        $base = trim((string) $rol) . '-' . $anio;
+
+        return $penal ? $base : strtoupper(trim((string) $letra)) . '-' . $base;
+    }
+
     // /**
     //  * @return Causa[] Returns an array of Causa objects
     //  */

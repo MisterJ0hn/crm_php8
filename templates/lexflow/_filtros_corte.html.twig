@@ -1,0 +1,44 @@
+{# Filtros de la pestaña Cortes (idénticos en Estado Diario y Movimientos). #}
+{% set ruta_corte = app.request.attributes.get('_route') %}
+<ul class="nav nav-pills mb-3">
+    {% for k, label in tipos_corte %}
+        <li class="nav-item">
+            <a class="nav-link {{ filtros.tipo|default('') == k ? 'active' }}" href="{{ path(ruta_corte, app.request.query.all|merge({tab: 'cortes', tipo: k, page: 1})) }}">{{ label }}{% if conteos_tipo[k] is defined %} <span class="badge badge-light">{{ conteos_tipo[k] }}</span>{% endif %}</a>
+        </li>
+    {% endfor %}
+</ul>
+
+<form method="get" class="form-row mb-3">
+    <input type="hidden" name="tab" value="cortes">
+    <input type="hidden" name="tipo" value="{{ filtros.tipo|default('') }}">
+    {% if vigencia is defined %}<input type="hidden" name="vigencia" value="{{ vigencia }}">{% endif %}
+    <div class="{{ con_fechas|default(false) ? 'col-md-3' : 'col-md-5' }} mb-2">
+        <label class="small mb-0">Búsqueda</label>
+        <input type="text" name="busqueda" class="form-control form-control-sm" placeholder="{{ placeholder_busqueda }}" value="{{ filtros.busqueda|default('') }}">
+    </div>
+    {% if con_fechas|default(false) %}
+    <div class="col-md-2 mb-2">
+        <label class="small mb-0">Fecha desde</label>
+        <input type="date" name="fecha_desde" class="form-control form-control-sm" value="{{ filtros.fecha_desde|default('') }}">
+    </div>
+    <div class="col-md-2 mb-2">
+        <label class="small mb-0">Fecha hasta</label>
+        <input type="date" name="fecha_hasta" class="form-control form-control-sm" value="{{ filtros.fecha_hasta|default('') }}">
+    </div>
+    {% endif %}
+    {% if datos.cortes_disponibles|default([])|length %}
+    <div class="col-md-3 mb-2">
+        <label class="small mb-0">Corte</label>
+        <select name="corte" class="form-control form-control-sm">
+            <option value="">Todas</option>
+            {% for c in datos.cortes_disponibles %}
+                <option value="{{ c }}" {{ filtros.corte|default('') == c ? 'selected' }}>{{ c }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    {% endif %}
+    <div class="col-md-2 mb-2 d-flex align-items-end">
+        <button class="btn btn-primary btn-sm"><i class="fas fa-search"></i> Aplicar</button>
+    </div>
+</form>
+{% include 'lexflow/_chips.html.twig' %}

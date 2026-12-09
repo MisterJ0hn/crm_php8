@@ -5,7 +5,13 @@
 <div class="card">
 <div class="card-body">
     <table class="table table-hover table-sm">
-    
+    <tr data-widget="expandable-table" aria-expanded="true">
+        <th colspan="2"><h3>Morosidad</h3></th>
+    </tr>
+    <tr data-widget="expandable-body">
+    <td><label>Deuda Mínima</label></td><td>{{form_row(form.deudaMinima,{'label':false,'attr':{'class':'form-control'}})}}</td>
+        
+    </tr>
     <tr data-widget="expandable-table" aria-expanded="true">
         <th colspan="2"><h3>Días</h3></th>
     </tr>

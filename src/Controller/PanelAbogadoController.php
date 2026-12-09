@@ -449,7 +449,8 @@ class PanelAbogadoController extends BaseController
                             ContratoEstadoSuscripcionRepository $contratoEstadoSuscripcionRepository,
                             MateriaEstrategiaRepository $materiaEstrategiaRepository,
                             LineaTiempoEtapasRepository $lineaTiempoEtapasRepository,
-                            AsignadorTramitador $asignadorTramitador
+                            AsignadorTramitador $asignadorTramitador,
+                            \App\Service\LexflowCausaCreator $lexflowCausas
                             ):Response
     {
         $this->denyAccessUnlessGranted('create','panel_abogado');
@@ -720,6 +721,8 @@ class PanelAbogadoController extends BaseController
                     }
                     $entityManager->persist($causa);
                     $entityManager->flush();
+                    // Con rol, corte y tribunal completos, la causa se crea también en Lexflow (no bloquea).
+                   // $lexflowCausas->enviar($causa);
                 }
                 $grupo=$grupoRepository->findPrimerDisponible();
 

@@ -286,6 +286,8 @@ class AnexoController extends BaseController
                 }
                  $entityManager->persist($causa);
                 $entityManager->flush();
+                // Con rol, corte y tribunal completos, la causa se crea también en Lexflow (no bloquea).
+                //$lexflowCausas->enviar($causa);
             }
             $primeraCuotaVigente=$cuotaRepository->findOneByPrimeraVigente($contratoAnexo->getContrato()->getId());
 
@@ -621,7 +623,8 @@ class AnexoController extends BaseController
                                 CausaRepository $causaRepository,
                                 MateriaEstrategiaRepository $materiaEstrategiaRepository,
                                 LineaTiempoEtapasRepository $lineaTiempoEtapasRepository,
-                                Request $request): Response
+                                Request $request,
+                             \App\Service\LexflowCausaCreator $lexflowCausas): Response
     {
         $this->denyAccessUnlessGranted('create','anexo');
         $user = $this->getUser();

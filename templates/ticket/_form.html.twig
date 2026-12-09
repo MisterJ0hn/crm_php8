@@ -46,6 +46,12 @@
                  <small class="text-muted t-cuotas" >Comentario: max 500 caract. *</small>
                 {{form_row(form.motivo,{'label':false,'attr':{'class':'form-control cuotas number','required':true,'autocomplete':"ÑÖcompletes","size":500}})}}
             </div>
+            {% if form.adjunto is defined %}
+            <div class="col-sm-6 col-md-9">
+                <small class="text-muted">Adjuntar PDF (opcional, máx. 10 MB)</small>
+                {{form_row(form.adjunto,{'label':false,'attr':{'class':'form-control-file','accept':'application/pdf,.pdf'}})}}
+            </div>
+            {% endif %}
             <div class="col-sm-6 col-md-3 p-4">
                 <button class="btn btn-primary">{{ button_label|default('Ingresar Ticket') }}</button>
             </div>

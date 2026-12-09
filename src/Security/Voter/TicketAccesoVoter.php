@@ -12,7 +12,8 @@ use Symfony\Component\Security\Core\Authorization\Voter\Voter;
  * (TicketController::index / TicketRepository::findByPers):
  *  - Siempre: el ticket debe ser de la empresa actual del usuario.
  *  - Tipos 1 y 8: ven todos los tickets de su empresa.
- *  - Tipo 3 (jefe): los suyos (origen/encargado) + los de encargados que no sean tipo 3 ni 1.
+ *  - Tipo 3 (jefe): los suyos (origen/encargado), aquellos en cuyo historial intervino
+ *    (p. ej. los reasignó) + los de encargados que no sean tipo 3 ni 1.
  *  - Resto de tipos: solo tickets donde son origen o encargado.
  */
 class TicketAccesoVoter extends Voter
@@ -52,6 +53,13 @@ class TicketAccesoVoter extends Voter
         }
 
         if ($tipo === 3) {
+            // Un jefe que intervino en el ticket (p. ej. lo reasignó) conserva el acceso.
+            foreach ($ticket->getTicketHistorials() as $h) {
+                $reg = $h->getUsuarioRegistro();
+                if ($reg && $reg->getId() === $uid) {
+                    return true;
+                }
+            }
             $enc = $ticket->getEncargado();
             $tipoEnc = ($enc && $enc->getUsuarioTipo()) ? (int) $enc->getUsuarioTipo()->getId() : 0;
             return $tipoEnc !== 3 && $tipoEnc !== 1;

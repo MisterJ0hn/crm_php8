@@ -34,7 +34,8 @@ class CausaController extends BaseController
                             Request $request, 
                             MateriaEstrategiaRepository $materiaEstrategiaRepository,
                             LineaTiempoEtapasRepository $lineaTiempoEtapasRepository,
-                            JuzgadoRepository $juzgadoRepository){
+                            JuzgadoRepository $juzgadoRepository,
+                            \App\Service\LexflowCausaCreator $lexflowCausas){
         $entityManager = $this->getDoctrine()->getManager();
         $causa=new Causa();
         $causa->setEstado(1);
@@ -76,6 +77,9 @@ class CausaController extends BaseController
         }
         $entityManager->persist($causa);
         $entityManager->flush();
+
+        // Con rol, corte y tribunal completos, la causa se crea también en Lexflow (no bloquea).
+       // $lexflowCausas->enviar($causa);
 
         return $this->render('causa/index.html.twig');
 

@@ -27,8 +27,16 @@ use Doctrine\ORM\EntityRepository;
 use Knp\Component\Pager\PaginatorInterface;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\Form\Extension\Core\Type\FileType;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\ResponseHeaderBag;
+use Symfony\Component\Validator\Constraints\File;
 use Symfony\Component\HttpFoundation\Response;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use Nick\SecureSpreadsheet\Encrypt;
 use Symfony\Component\Routing\Annotation\Route;
 
 #[Route(path: '/ticket')]
@@ -40,7 +48,8 @@ class TicketController extends BaseController
                         Request $request,
                         UsuarioTipoRepository $usuarioTipoRepository,
                         CuentaRepository $cuentaRepository,
-                        UsuarioCuentaRepository $usuarioCuentaRepository                        
+                        UsuarioCuentaRepository $usuarioCuentaRepository ,
+                        UsuarioRepository $usuarioRepository                      
                         ): Response
     {
         $this->denyAccessUnlessGranted('view','ticket');
@@ -104,20 +113,26 @@ class TicketController extends BaseController
             switch($tipo_fecha){
                 case 0:
                     $fecha="t.fechaNuevo between '$dateInicio' and '$dateFin 23:59:59'" ;
+                    $tipo_fecha_nombre="Creación";
                     break;
                 case 1:
                     $fecha="t.fechaAsignado between '$dateInicio' and '$dateFin 23:59:59'" ;
+                    $tipo_fecha_nombre="Pendiente";
                     break;
                 case 2:
                     $fecha="t.fechaRespuesta between '$dateInicio' and '$dateFin 23:59:59'" ;
+                    $tipo_fecha_nombre="Resuelto";
                     break;
                 case 3:
                     $fecha="t.fechaCierre between '$dateInicio' and '$dateFin 23:59:59'" ;
+                    $tipo_fecha_nombre="Cerrado";
                     break;
                 default:
                     $fecha="t.fechaNuevo between '$dateInicio' and '$dateFin 23:59:59'" ;
+                    $tipo_fecha_nombre="Creación";
                     break;
             }
+            $fecha_rango = $dateInicio." - ".$dateFin;
             $otros=$fecha;
 
             if(null !== $request->query->get('bPerfil') && trim($request->query->get('bPerfil')!=0)){
@@ -158,6 +173,19 @@ class TicketController extends BaseController
         if(null !== $request->query->get('error_toast')){
             $error_toast=$request->query->get('error_toast');
         }
+        if ($request->query->getBoolean('export')) {
+            $encargado_nombre = 'Todos';
+            if($encargado!=0){
+                $usuario = $usuarioRepository->find($encargado);
+                $encargado_nombre = $usuario->getNombre();
+            }
+            $perfil_nombre = 'Todos';
+            if($perfil!=0){
+                $perfil_obj = $usuarioTipoRepository->find($perfil);
+                $perfil_nombre = $perfil_obj->getNombre();
+            }
+            return $this->exportarTicketsExcel($query, $tipo_fecha_nombre, $fecha_rango, $encargado_nombre, $perfil_nombre);
+        }
         $tickets=$paginator->paginate(
             $query, /* query NOT result */
             $request->query->getInt('page', 1), /*page number*/
@@ -182,6 +210,70 @@ class TicketController extends BaseController
             'bEncargado'=>$encargado,
             'TipoFiltro'=>'Tickets',
         ]);
+    }
+
+    /**
+     * Genera el Excel con los mismos tickets de la búsqueda del index (sin paginar).
+     * @param Ticket[] $tickets
+     * @param string $tipo_fecha_nombre
+     * @param string $fecha_rango
+     * @param string $encargado
+     * @param string $perfil
+     */
+    private function exportarTicketsExcel(array $tickets, string $tipo_fecha_nombre, string $fecha_rango, string $encargado, string $perfil): Response
+    {
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Tickets');
+        $sheet->setCellValue("A1", "Perfil" );
+        $sheet->setCellValue("A2", "Encargado" );
+        $sheet->setCellValue("A3", "Tipo fecha" );
+        $sheet->setCellValue("A4", "Rango de fechas" );
+
+        $sheet->setCellValue("B1", $perfil );
+        $sheet->setCellValue("B2", $encargado );
+        $sheet->setCellValue("B3", $tipo_fecha_nombre );
+        $sheet->setCellValue("B4", $fecha_rango );
+        $headers = ['Folio', 'U. Origen', 'P. Origen', 'Destino', 'Encargado', 'U. Gestión', 'F. Resuelto', 'Categorización'];
+        $sheet->fromArray($headers, null, 'A5');
+
+        $fmt = static fn (?\DateTimeInterface $d): string => $d ? $d->format('Y-m-d H:i') : '';
+        $row = 6;
+        foreach ($tickets as $ticket) {
+            $origen = $ticket->getOrigen();
+            $sheet->fromArray([
+                $ticket->getContrato() ? $ticket->getContrato()->getFolio() : '',
+                $origen ? $origen->getNombre() : '',
+                $origen && $origen->getUsuarioTipo() ? $origen->getUsuarioTipo()->getNombre() : '',
+                $ticket->getDestino() ? $ticket->getDestino()->getNombre() : '',
+                $ticket->getEncargado() ? $ticket->getEncargado()->getNombre() : '',
+                $fmt($ticket->getFechaUltimaGestion()),
+                $fmt($ticket->getFechaRespuesta()),
+                $ticket->getImportancia() ? trim(strip_tags((string) $ticket->getImportancia()->getCategorizacion())) : '',
+            ], null, 'A' . $row);
+            $row++;
+        }
+
+        
+        foreach (range('A', 'G') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+        $sheet->getColumnDimension('H')->setWidth(60);
+
+        $fileName = 'tickets_' . date('Ymd_His') . '.xlsx';
+        $tmpPlano = tempnam(sys_get_temp_dir(), 'tk_');
+        $tmpProtegido = tempnam(sys_get_temp_dir(), 'tkp_');
+        (new Xlsx($spreadsheet))->save($tmpPlano);
+
+        (new Encrypt())
+            ->input($tmpPlano)
+            ->password('U1JuYO5a8yKd00')
+            ->output($tmpProtegido);
+        @unlink($tmpPlano);
+
+        $response = $this->file($tmpProtegido, $fileName, ResponseHeaderBag::DISPOSITION_ATTACHMENT);
+        $response->deleteFileAfterSend(true);
+        return $response;
     }
 
     #[Route(path: '/search', name: 'app_ticket_search', methods: ['GET', 'POST'])]
@@ -564,6 +656,23 @@ class TicketController extends BaseController
 
         return $this->redirectToRoute('app_ticket_index', [], Response::HTTP_SEE_OTHER);
     }
+    #[Route(path: '/{id}/adjunto', name: 'app_ticket_adjunto', methods: ['GET'])]
+    public function adjunto(Ticket $ticket): Response
+    {
+        $this->denyAccessUnlessGranted('ACCESO_TICKET', $ticket);
+        if (!$ticket->getAdjuntoPdf()) {
+            throw $this->createNotFoundException();
+        }
+        $ruta = $this->getParameter('kernel.project_dir').'/var/tickets_adjuntos/'.basename($ticket->getAdjuntoPdf());
+        if (!is_file($ruta)) {
+            throw $this->createNotFoundException();
+        }
+        $resp = new BinaryFileResponse($ruta);
+        $resp->setContentDisposition(ResponseHeaderBag::DISPOSITION_INLINE, 'ticket-'.$ticket->getFolioSac().'.pdf');
+        $resp->headers->set('Content-Type', 'application/pdf');
+        return $resp;
+    }
+
     #[Route(path: '/{id}/new', name: 'app_ticket_new', methods: ['GET', 'POST'])]
     public function new(Contrato $contrato,Request $request, 
                         TicketRepository $ticketRepository,
@@ -610,6 +719,15 @@ class TicketController extends BaseController
                 return $er->createQueryBuilder('i');
             },
         ]);
+        $form->add('adjunto', FileType::class, [
+            'mapped' => false,
+            'required' => false,
+            'constraints' => [new File([
+                'maxSize' => '10M',
+                'mimeTypes' => ['application/pdf'],
+                'mimeTypesMessage' => 'Solo se permiten archivos PDF.',
+            ])],
+        ]);
         $form->handleRequest($request);
         if ($form->isSubmitted() && $form->isValid()) {
             $ultimoTicket=$ticketRepository->ultimoTicket();
@@ -630,6 +748,15 @@ class TicketController extends BaseController
             $ticket->setEstado($estado);
             $ticket->setFechaAsignado(new \DateTime(date('Y-m-d H:i:s')));
 
+
+            /** @var UploadedFile|null $adjunto */
+            $adjunto = $form->get('adjunto')->getData();
+            if ($adjunto) {
+                $dir = $this->getParameter('kernel.project_dir').'/var/tickets_adjuntos';
+                $nombre = bin2hex(random_bytes(16)).'.pdf';
+                $adjunto->move($dir, $nombre);
+                $ticket->setAdjuntoPdf($nombre);
+            }
 
             $ticketRepository->add($ticket);
 

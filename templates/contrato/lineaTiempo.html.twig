@@ -206,8 +206,7 @@
                             <th>Id</th>
                             <th>Caratulado</th>
                             <th>Servicio</th>
-                            <th>Rit/Rol</th>
-                          
+                            <th>Rit/Rol</th>                          
                             <th>Corte</th>
                             <th>Tribunal</th>
                             <th></th>
@@ -1348,7 +1347,7 @@ function renderizarAnexosMovimiento(movId)
 
         
 }
-{% if puedeAgregarCausa and is_granted("edit", "linea_tiempo") %}
+{% if puedeAgregarCausa and is_granted("edit", "linea_tiempo_agregar_causa") %}
 $(".lt-corte").on("change",function(){
     var corte=$(this).val();
     if(!corte){

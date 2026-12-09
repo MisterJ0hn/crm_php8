@@ -37,6 +37,9 @@ class Ticket
     #[ORM\Column(type: 'string', length: 200, nullable: true)]
     private $respuesta;
 
+    #[ORM\Column(type: 'string', length: 255, nullable: true)]
+    private $adjuntoPdf;
+
     #[ORM\Column(type: 'string', length: 200, nullable: true)]
     private $detalleCierre;
 
@@ -345,6 +348,18 @@ class Ticket
     public function setTicketTipoSolicitud(?TicketTipoSolicitud $ticketTipoSolicitud): self
     {
         $this->ticketTipoSolicitud = $ticketTipoSolicitud;
+
+        return $this;
+    }
+
+    public function getAdjuntoPdf(): ?string
+    {
+        return $this->adjuntoPdf;
+    }
+
+    public function setAdjuntoPdf(?string $adjuntoPdf): self
+    {
+        $this->adjuntoPdf = $adjuntoPdf;
 
         return $this;
     }

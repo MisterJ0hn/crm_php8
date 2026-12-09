@@ -788,9 +788,14 @@ class ContratoController extends BaseController
             $cliente->setSexo($request->request->get('cboSexo'));
 
             $contrato->setPdf(null);
-            if ($contrato->getAgenda()->getAgendaContacto()->getId() == 4) {
-                $contrato->setVip(true);
-            }
+           /* 
+           JRM: 07-12-2026 se deshabilita a peticion de gerencia.
+           
+           if($contrato->getAgenda()->getAgendaContacto()!=null){
+                if($contrato->getAgenda()->getAgendaContacto()->getId()==4){
+                    $contrato->setVip(true);
+                }
+            }*/
             $entityManager->persist($contrato);
             $entityManager->flush();
 
@@ -1359,6 +1364,7 @@ class ContratoController extends BaseController
     #[Route(path: '/{id}/editar_observacion', name: 'contrato_observacion_editar', methods: ['POST'])]
     public function editarObservacion(Request $request,
                                     Contrato $contrato,
+                                    ContratoRepository $contratoRepository,
                                     ContratoObservacionRepository $contratoObservacionRepository,
                                     CausaObservacionRepository $causaObservacionRepository): Response
     {
@@ -2786,9 +2792,10 @@ class ContratoController extends BaseController
                                             MateriaEstrategiaRepository $materiaEstrategiaRepository,
                                             LineaTiempoEtapasRepository $lineaTiempoEtapasRepository,
                                             JuzgadoRepository $juzgadoRepository,
-                                            CorteRepository $corteRepository): JsonResponse
+                                            CorteRepository $corteRepository
+                                            ): JsonResponse
     {
-        $this->denyAccessUnlessGranted('edit','linea_tiempo');
+        $this->denyAccessUnlessGranted('edit','linea_tiempo_agregar_causa');
         if (!$this->contratoTieneEstrategiaCausa($contrato)) {
             return $this->json(["exito"=>false,"mensaje"=>"El contrato no tiene una causa con la estrategia requerida."],403);
         }
@@ -2844,6 +2851,8 @@ class ContratoController extends BaseController
                     $em->flush();
                 }
             }
+            // Con rol, corte y tribunal completos, la causa se crea también en Lexflow (no bloquea).
+           // $lexflowCausas->enviar($causa);
             return $this->json(["exito"=>true,"id"=>$causa->getId()],200);
         } catch (Exception $ex) {
             return $this->json(["exito"=>false,"mensaje"=>$ex->getMessage()],500);

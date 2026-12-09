@@ -53,6 +53,62 @@ class AgendaObservacionRepository extends ServiceEntityRepository
     }
 
 
+    /**
+     * Resumen por abogado destino (status 5) en UNA consulta:
+     * agendados = observaciones, prospectos = agendas distintas.
+     * Filas: [0 => Usuario, 'agendados' => n, 'prospectos' => n]. $fin exclusivo.
+     */
+    public function findResumenAgendadosPorAbogado(\DateTimeInterface $inicio, \DateTimeInterface $finExclusivo): array
+    {
+        $rows = $this->createQueryBuilder('a')
+            ->select('IDENTITY(a.abogadoDestino) AS abogadoId', 'COUNT(a.id) AS agendados', 'COUNT(DISTINCT a.agenda) AS prospectos')
+            ->andWhere('a.status = 5')
+            ->andWhere('a.abogadoDestino IS NOT NULL')
+            ->andWhere('a.fechaRegistro >= :ini AND a.fechaRegistro < :fin')
+            ->setParameter('ini', $inicio)
+            ->setParameter('fin', $finExclusivo)
+            ->groupBy('a.abogadoDestino')
+            ->getQuery()
+            ->getArrayResult();
+
+        if (!$rows) {
+            return [];
+        }
+
+        // Una sola consulta para cargar los usuarios
+        $usuarios = [];
+        foreach ($this->_em->getRepository(\App\Entity\Usuario::class)
+                      ->findBy(['id' => array_column($rows, 'abogadoId')]) as $u) {
+            $usuarios[$u->getId()] = $u;
+        }
+
+        $out = [];
+        foreach ($rows as $r) {
+            $out[] = [
+                0 => $usuarios[$r['abogadoId']] ?? null,
+                'agendados' => $r['agendados'],
+                'prospectos' => $r['prospectos'],
+            ];
+        }
+        return $out;
+    }
+
+    /** Totales del periodo: [agendados, prospectos(agendas distintas)]. $fin exclusivo. */
+    public function totalesAgendados(\DateTimeInterface $inicio, \DateTimeInterface $finExclusivo): array
+    {
+        $r = $this->createQueryBuilder('a')
+            ->select('COUNT(a.id) AS agendados', 'COUNT(DISTINCT a.agenda) AS prospectos')
+            ->andWhere('a.status = 5')
+            ->andWhere('a.abogadoDestino IS NOT NULL')
+            ->andWhere('a.fechaRegistro >= :ini AND a.fechaRegistro < :fin')
+            ->setParameter('ini', $inicio)
+            ->setParameter('fin', $finExclusivo)
+            ->getQuery()
+            ->getSingleResult();
+
+        return ['agendados' => (int) $r['agendados'], 'prospectos' => (int) $r['prospectos']];
+    }
+
     public function findByNocalifica(array $criterio,
 
                                     $limit = null, 

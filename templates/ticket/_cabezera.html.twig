@@ -44,3 +44,10 @@
         </div>
     </div>
 </div>
+{% if ticket is defined and ticket.adjuntoPdf %}
+<div class="card">
+    <div class="card-body">
+        <a href="{{ path('app_ticket_adjunto', {'id': ticket.id}) }}" target="_blank"><i class="fas fa-file-pdf text-danger"></i> Ver PDF adjunto</a>
+    </div>
+</div>
+{% endif %}

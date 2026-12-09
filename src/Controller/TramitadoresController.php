@@ -186,7 +186,7 @@ class TramitadoresController extends BaseController
                     }
                 }
 
-                $this->sincronizarServicios($usuario,$request->request->get('cboServicios'),$estrategiaJuridicaRepository,$usuarioEstrategiaRepository);
+                $this->sincronizarServicios($usuario,$request->request->all('cboServicios'),$estrategiaJuridicaRepository,$usuarioEstrategiaRepository);
                 */
                 $privilegioTipousuarios=$privilegioTipousuarioRepository->findBy(['tipousuario'=>$usuario->getUsuarioTipo()->getId()]);
                 foreach($privilegioTipousuarios as $privilegioTipousuario){
@@ -431,7 +431,7 @@ class TramitadoresController extends BaseController
                 }
             }
                                    
-            $this->sincronizarServicios($usuario,$request->request->get('cboServicios'),$estrategiaJuridicaRepository,$usuarioEstrategiaRepository);
+            $this->sincronizarServicios($usuario,$request->request->all('cboServicios'),$estrategiaJuridicaRepository,$usuarioEstrategiaRepository);
 
             if($usuario->getEstadoCartera()==true){
                 $usuarioCarteras=$usuarioCarteraRepository->findBy(['usuario'=>$usuario]);

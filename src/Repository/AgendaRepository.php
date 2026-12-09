@@ -396,6 +396,50 @@ class AgendaRepository extends ServiceEntityRepository
 
     }
     
+    /**
+     * Seguimiento por día de carga en UNA sola consulta (reemplaza 4 consultas por día).
+     * Devuelve filas: fecha (Y-m-d), sinAtencion, a24h, a48h, masDe48h.
+     * $fin es exclusivo (día siguiente al último día del rango).
+     */
+    public function findSeguimientoPorDia($empresa, \DateTimeInterface $inicio, \DateTimeInterface $finExclusivo): array
+    {
+        return $this->createQueryBuilder('a')
+            ->select(
+                'DATE(a.fechaCarga) AS fecha',
+                'SUM(CASE WHEN a.status = 1 THEN 1 ELSE 0 END) AS sinAtencion',
+                'SUM(CASE WHEN a.status = 2 AND DATEDIFF(CURRENT_TIMESTAMP(), a.fechaSeguimiento) <= 1 THEN 1 ELSE 0 END) AS a24h',
+                'SUM(CASE WHEN a.status = 2 AND DATEDIFF(CURRENT_TIMESTAMP(), a.fechaSeguimiento) > 1 AND DATEDIFF(CURRENT_TIMESTAMP(), a.fechaSeguimiento) <= 2 THEN 1 ELSE 0 END) AS a48h',
+                'SUM(CASE WHEN a.status = 2 AND DATEDIFF(CURRENT_TIMESTAMP(), a.fechaSeguimiento) > 2 THEN 1 ELSE 0 END) AS masDe48h'
+            )
+            ->join('a.cuenta', 'c')
+            ->andWhere('c.empresa = :empresa')
+            ->andWhere('a.abogado IS NOT NULL')
+            ->andWhere('a.status IN (1, 2)')
+            ->andWhere('a.fechaCarga >= :ini AND a.fechaCarga < :fin')
+            ->setParameter('empresa', $empresa)
+            ->setParameter('ini', $inicio)
+            ->setParameter('fin', $finExclusivo)
+            ->groupBy('fecha')
+            ->getQuery()
+            ->getArrayResult();
+    }
+
+    /** Total de leads (agendas con status) de la empresa en el rango. $fin exclusivo. */
+    public function countLeadsPeriodo($empresa, \DateTimeInterface $inicio, \DateTimeInterface $finExclusivo): int
+    {
+        return (int) $this->createQueryBuilder('a')
+            ->select('COUNT(a.id)')
+            ->join('a.cuenta', 'c')
+            ->andWhere('c.empresa = :empresa')
+            ->andWhere('a.status IS NOT NULL')
+            ->andWhere('a.fechaCarga >= :ini AND a.fechaCarga < :fin')
+            ->setParameter('empresa', $empresa)
+            ->setParameter('ini', $inicio)
+            ->setParameter('fin', $finExclusivo)
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
     //Grafico Agenda-Cierre
     public function findByPersGroupPeriodo($usuario=null,$empresa=null,$compania=null,$status=null, $filtro=null,$esAbogado=null, $otros=null, $TipoFecha=null)
     {
@@ -987,7 +1031,7 @@ class AgendaRepository extends ServiceEntityRepository
                                     array $criterioAvanzado=null ){
         
         $query=$this->createQueryBuilder('a')
-        ->select(array('a','sbt.nombre as nombre','sbt.color as color','count(a.id) as cantidad'))
+        ->select(array('sbt.nombre as nombre','sbt.color as color','count(a.id) as cantidad'))
         ->join('a.subStatus','sbt');
         foreach ($criterio as $campo => $valor) {
             $query->andWhere('a.'.$campo.' = '.$valor);
@@ -1014,7 +1058,7 @@ class AgendaRepository extends ServiceEntityRepository
                                     array $criterioAvanzado=null ){
         
         $query=$this->createQueryBuilder('a')
-        ->select(array('a',"'NC Abogado' as nombre","'000000' as color",'count(a.id) as cantidad'))
+        ->select(array("'NC Abogado' as nombre","'000000' as color",'count(a.id) as cantidad'))
 
         ->andWhere("a.subStatus is null");
         

@@ -49,9 +49,9 @@
                 </div>
                 <div class="row">
                     <div class="col-md-12 form-group">
-                        <label>Imágenes adjuntas</label>
-                        <input type="file" id="adjuntosInput" accept="image/*" multiple class="form-control-file">
-                        <small class="text-muted">Puede adjuntar varias imágenes. Cada una no puede superar los 3 MB.</small>
+                        <label>Archivos adjuntos (imágenes o PDF)</label>
+                        <input type="file" id="adjuntosInput" accept="image/*,application/pdf,.pdf" multiple class="form-control-file">
+                        <small class="text-muted">Puede adjuntar imágenes y archivos PDF. Cada archivo no puede superar los 3 MB.</small>
                         <div id="listaAdjuntos" class="d-flex flex-wrap mt-2"></div>
                     </div>
                 </div>
@@ -97,12 +97,13 @@
             $(this).val('');
 
             nuevos.forEach(function (archivo) {
-                if (archivo.type.indexOf('image/') !== 0) {
-                    toastr.error('El archivo "' + archivo.name + '" no es una imagen.');
+                var esPdf = archivo.type === 'application/pdf' || /\.pdf$/i.test(archivo.name);
+                if (archivo.type.indexOf('image/') !== 0 && !esPdf) {
+                    toastr.error('El archivo "' + archivo.name + '" no es una imagen ni un PDF.');
                     return;
                 }
                 if (archivo.size > TAMANO_MAX_IMAGEN) {
-                    toastr.error('La imagen "' + archivo.name + '" pesa más de 3 MB. Reduzca su tamaño e intente de nuevo.');
+                    toastr.error('El archivo "' + archivo.name + '" pesa más de 3 MB. Reduzca su tamaño e intente de nuevo.');
                     return;
                 }
 
@@ -122,13 +123,21 @@
             var id = 'adj_' + Date.now() + '_' + Math.random().toString(36).slice(2);
             archivo._idPreview = id;
 
+            var esPdf = archivo.type === 'application/pdf' || /\.pdf$/i.test(archivo.name);
             var lector = new FileReader();
             lector.onload = function (e) {
                 var $item = $('<div>', { class: 'position-relative mr-2 mb-2', 'data-id': id });
-                $('<img>', { src: e.target.result }).css({
-                    width: '80px', height: '80px', objectFit: 'cover',
-                    border: '1px solid #ccc', borderRadius: '4px'
-                }).appendTo($item);
+                if (esPdf) {
+                    $('<div>', { html: '<i class="fas fa-file-pdf fa-3x text-danger"></i>' }).css({
+                        width: '80px', height: '80px', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        border: '1px solid #ccc', borderRadius: '4px'
+                    }).appendTo($item);
+                } else {
+                    $('<img>', { src: e.target.result }).css({
+                        width: '80px', height: '80px', objectFit: 'cover',
+                        border: '1px solid #ccc', borderRadius: '4px'
+                    }).appendTo($item);
+                }
                 $('<button>', { type: 'button', class: 'btn btn-danger btn-sm quitar-adjunto', html: '&times;' }).css({
                     position: 'absolute', top: '-8px', right: '-8px', padding: '0 6px', borderRadius: '50%'
                 }).appendTo($item);
@@ -154,7 +163,7 @@
                     resolve({
                         nombre: archivo.name,
                         contenido_base64: e.target.result.split(',')[1],
-                        tipo_mime: archivo.type
+                        tipo_mime: (archivo.type || (/\.pdf$/i.test(archivo.name) ? 'application/pdf' : ''))
                     });
                 };
                 lector.readAsDataURL(archivo);
@@ -176,7 +185,7 @@
                 return acumulado + archivo.size;
             }, 0);
             if (tamanoTotal > TAMANO_MAX_TOTAL) {
-                toastr.error('El total de imágenes adjuntas supera los 10 MB. Quite alguna e intente de nuevo.');
+                toastr.error('El total de archivos adjuntos supera los 10 MB. Quite alguna e intente de nuevo.');
                 return false;
             }
 
