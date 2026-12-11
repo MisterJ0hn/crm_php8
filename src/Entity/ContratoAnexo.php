@@ -320,6 +320,31 @@ class ContratoAnexo
         return $this;
     }
 
+    /** Anexo tipo 4 con cambio de materia: cuenta y materia antes/después del cambio. */
+    #[ORM\ManyToOne(targetEntity: Cuenta::class)]
+    private $cuentaAnterior;
+
+    #[ORM\ManyToOne(targetEntity: Cuenta::class)]
+    private $cuentaNueva;
+
+    #[ORM\ManyToOne(targetEntity: Materia::class)]
+    private $materiaAnterior;
+
+    #[ORM\ManyToOne(targetEntity: Materia::class)]
+    private $materiaNueva;
+
+    public function getCuentaAnterior(): ?Cuenta { return $this->cuentaAnterior; }
+    public function setCuentaAnterior(?Cuenta $c): self { $this->cuentaAnterior = $c; return $this; }
+
+    public function getCuentaNueva(): ?Cuenta { return $this->cuentaNueva; }
+    public function setCuentaNueva(?Cuenta $c): self { $this->cuentaNueva = $c; return $this; }
+
+    public function getMateriaAnterior(): ?Materia { return $this->materiaAnterior; }
+    public function setMateriaAnterior(?Materia $m): self { $this->materiaAnterior = $m; return $this; }
+
+    public function getMateriaNueva(): ?Materia { return $this->materiaNueva; }
+    public function setMateriaNueva(?Materia $m): self { $this->materiaNueva = $m; return $this; }
+
     /**
      * @return Collection|Causa[]
      */

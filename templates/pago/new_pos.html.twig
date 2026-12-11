@@ -1,0 +1,194 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Pago con Dispositivo POS{% endblock %}
+
+{% block body %}
+    <div class="row">
+        <div class="col-sm-12 col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h1>Folio: {{ contrato.folio }}</h1>
+                    <small class="text-muted">Pago con Dispositivo POS</small>
+                </div>
+                <div class="card-body">
+                    {% if not configurado %}
+                        <div class="alert alert-warning">Virtualpos Cloud to Cloud no está configurado.</div>
+                    {% elseif dispositivos|length == 0 %}
+                        <div class="alert alert-warning">No hay dispositivos POS activos para su empresa.</div>
+                    {% else %}
+                    <div id="posForm" class="row">
+                        <div class="col-sm-12 col-md-4">
+                            <small class="text-muted">Dispositivo POS</small>
+                            <select id="posId" class="form-control">
+                                {% for d in dispositivos %}
+                                    <option value="{{ d.id }}">{{ d.nombre }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-sm-12 col-md-3">
+                            <small class="text-muted">Fecha de pago</small>
+                            <input type="datetime-local" id="posFecha" class="form-control" value="{{ 'now'|date('Y-m-d\\TH:i') }}">
+                        </div>
+                        <div class="col-sm-12 col-md-2">
+                            <small class="text-muted">&nbsp;</small><br>
+                            <button type="button" id="btnEnviarPos" class="btn btn-success">Enviar al POS</button>
+                        </div>
+                    </div>
+                    <div class="table-responsive mt-3">
+                        <small class="text-muted">Seleccione las cuotas a pagar (en orden, desde la primera)</small>
+                        <table class="table table-sm">
+                            <thead><tr><th></th><th>N°</th><th>Vencimiento</th><th class="text-right">Saldo</th></tr></thead>
+                            <tbody>
+                            {% for c in cuotas %}
+                                <tr>
+                                    <td><input type="checkbox" class="chkCuota" value="{{ c.id }}" data-saldo="{{ c.monto - (c.pagado ?: 0) }}"{% if not loop.first %} disabled{% endif %}></td>
+                                    <td>{{ c.numero }}{% if c.isMulta %} (multa){% endif %}</td>
+                                    <td>{{ c.fechaPago ? c.fechaPago|date('d-m-Y') : '' }}</td>
+                                    <td class="text-right">${{ (c.monto - (c.pagado ?: 0))|number_format(0, ',', '.') }}</td>
+                                </tr>
+                            {% else %}
+                                <tr><td colspan="4" class="text-muted">No hay cuotas pendientes.</td></tr>
+                            {% endfor %}
+                            </tbody>
+                        </table>
+                        <h4>Total a cobrar: <span id="posTotal">$0</span></h4>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if configurado and dispositivos|length > 0 %}
+    {# Espera: no se puede cerrar (ni con ESC ni haciendo clic fuera) hasta que el pago llegue al sistema. #}
+    <div class="modal fade" id="posModalEspera" data-backdrop="static" data-keyboard="false" tabindex="-1" role="dialog" aria-labelledby="posModalEsperaTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="posModalEsperaTitulo">Pago con dispositivo POS</h5>
+                </div>
+                <div class="modal-body text-center">
+                    <p><i id="posEsperaIcono" class="fa fa-spinner fa-spin fa-3x"></i></p>
+                    <p id="posEsperaTexto" class="mb-1"></p>
+                    <small class="text-muted">No cierre ni recargue esta ventana hasta recibir la respuesta del POS.</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {# Rechazo / error: este sí lo puede cerrar el usuario. #}
+    <div class="modal fade" id="posModalRechazo" tabindex="-1" role="dialog" aria-labelledby="posModalRechazoTitulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered" role="document">
+            <div class="modal-content">
+                <div class="modal-header bg-danger">
+                    <h5 class="modal-title" id="posModalRechazoTitulo">Pago no realizado</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar"><span aria-hidden="true">&times;</span></button>
+                </div>
+                <div class="modal-body text-center">
+                    <p><i class="fa fa-times-circle fa-3x text-danger"></i></p>
+                    <p id="posRechazoTexto" class="mb-0"></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+{% endblock %}
+
+{% block javascripts %}
+{{ parent() }}
+{% if configurado and dispositivos|length > 0 %}
+<script>
+(function () {
+    var textos = {
+        CREATED: 'Registrando cobro…', DISPATCHED: 'Cobro enviado. Esperando que el POS lo tome…',
+        CLAIMED: 'El POS está procesando. Presente la tarjeta en el equipo…',
+        APPROVED: 'Pago aprobado. Redirigiendo…', REJECTED: 'El pago fue rechazado.',
+        REVERSED: 'El pago fue reversado.', FAILED: 'No se pudo enviar el cobro al POS (equipo apagado, sin conexión o con otro cobro pendiente).',
+        EXPIRED: 'El cobro expiró sin que el POS lo ejecutara.', CANCELLED: 'El cobro fue cancelado en el POS.'
+    };
+    var timer = null;
+    var $espera = $('#posModalEspera'), $rechazo = $('#posModalRechazo');
+    var $chk = $('.chkCuota');
+
+    // Solo se puede marcar la siguiente cuota si todas las anteriores están marcadas;
+    // al desmarcar una, se desmarcan y bloquean las posteriores.
+    function actualizar() {
+        var total = 0, habilitar = true;
+        $chk.each(function () {
+            var $c = $(this);
+            if (!habilitar) { $c.prop('checked', false); }
+            $c.prop('disabled', !habilitar);
+            if ($c.is(':checked')) { total += parseInt($c.data('saldo'), 10); }
+            habilitar = habilitar && $c.is(':checked');
+        });
+        $('#posTotal').text('$' + total.toLocaleString('es-CL'));
+        $('#btnEnviarPos').prop('disabled', total <= 0);
+    }
+    $chk.on('change', actualizar);
+    actualizar();
+
+    function esperar(msg, icono) {
+        $('#posEsperaTexto').text(msg);
+        $('#posEsperaIcono').attr('class', 'fa fa-3x ' + (icono || 'fa-spinner fa-spin'));
+        if (!($espera.data('bs.modal') || {})._isShown) { $espera.modal({backdrop: 'static', keyboard: false, show: true}); }
+    }
+
+    // Cierra el modal de espera y, recién cuando terminó de ocultarse, abre el de rechazo.
+    function rechazar(msg) {
+        $('#posRechazoTexto').text(msg);
+        var m = $espera.data('bs.modal') || {};
+        if (m._isTransitioning) {
+            // Bootstrap 4 ignora hide() mientras anima: reintenta al terminar.
+            setTimeout(function () { rechazar(msg); }, 150);
+            return;
+        }
+        if (m._isShown) {
+            $espera.one('hidden.bs.modal', function () { $rechazo.modal('show'); }).modal('hide');
+        } else {
+            $rechazo.modal('show');
+        }
+        actualizar();
+    }
+
+    function poll(id) {
+        $.getJSON('{{ path('pos_cloud_estado', {id: 0}) }}'.replace('/0/', '/' + id + '/'))
+            .done(function (r) {
+                if (r.final) {
+                    if (r.aprobado) {
+                        esperar(textos.APPROVED, 'fa-check-circle text-success');
+                        window.location = r.redirect;
+                    } else {
+                        rechazar(textos[r.status] || r.status);
+                    }
+                    return;
+                }
+                esperar(textos[r.status] || r.status);
+                timer = setTimeout(function () { poll(id); }, 3000);
+            })
+            .fail(function () { timer = setTimeout(function () { poll(id); }, 5000); });
+    }
+
+    $('#btnEnviarPos').on('click', function () {
+        var $btn = $(this);
+        $btn.prop('disabled', true);
+        $chk.prop('disabled', true);
+        esperar('Enviando cobro al POS…');
+        $.post('{{ path('pos_cloud_iniciar') }}', {
+            contrato: {{ contrato.id }},
+            pos: $('#posId').val(),
+            cuotas: $chk.filter(':checked').map(function () { return $(this).val(); }).get(),
+            fechaPago: $('#posFecha').val()
+        }).done(function (r) {
+            poll(r.id);
+        }).fail(function (xhr) {
+            var m = (xhr.responseJSON && xhr.responseJSON.mensaje) || 'Error al enviar el cobro';
+            rechazar(m);
+        });
+    });
+})();
+</script>
+{% endif %}
+{% endblock %}

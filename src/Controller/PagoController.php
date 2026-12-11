@@ -1505,6 +1505,76 @@ class PagoController extends BaseController
             'pagina'=>"Ver Pago",
         ]);
     }
+    /**
+     * Condona la deuda del contrato: salda todas las cuotas pendientes, agrega una cuota en negativo
+     * por el valor de la deuda (la diferencia cuotas - pagos queda en 0) y marca el contrato como condonado.
+     * Definitivo: el semaforo del contrato queda siempre en verde.
+     */
+    #[Route(path: '/{id}/condonar', name: 'pago_condonar', methods: ['POST'])]
+    public function condonar(Request $request, Contrato $contrato, CuotaRepository $cuotaRepository, PagoRepository $pagoRepository): Response
+    {
+        $this->denyAccessUnlessGranted('view','btn_condonar');
+        $user=$this->getUser();
+
+        if(!$this->isCsrfTokenValid('condonar'.$contrato->getId(), (string)$request->request->get('_token'))){
+            $this->addFlash('error','Token inválido');
+            return $this->redirectToRoute('verpagos_index',['id'=>$contrato->getId()]);
+        }
+        if($contrato->isCondonado()){
+            return $this->redirectToRoute('verpagos_index',['id'=>$contrato->getId(),'error_toast'=>'<div class="alert alert-warning" role="alert">La deuda de este contrato ya fue condonada.</div>']);
+        }
+
+        $em=$this->getDoctrine()->getManager();
+        $em->getConnection()->beginTransaction();
+        try{
+            $pendientes=$cuotaRepository->findPendientesAPagar($contrato->getId());
+            // Deuda real segun el criterio de verpagos (cuotas - pagos)
+            $pagoArray=$pagoRepository->findByTotalPorContrato($contrato->getId());
+            $cuotaArray=$cuotaRepository->findByTotalPorContrato($contrato->getId());
+            $diferencia=(int)$cuotaArray['total']-(int)$pagoArray['total'];
+            if($diferencia<=0){
+                $em->getConnection()->rollBack();
+                return $this->redirectToRoute('verpagos_index',['id'=>$contrato->getId(),'error_toast'=>'<div class="alert alert-warning" role="alert">El contrato no tiene deuda para condonar.</div>']);
+            }
+
+            $ahora=new \DateTime();
+            // Se saldan las cuotas pendientes: cobranza, vistas de morosidad y proximo vencimiento las dejan de ver
+            $maxNumero=0;
+            foreach($pendientes as $c){
+                $c->setPagado($c->getMonto());
+            }
+            foreach($cuotaRepository->findBy(['contrato'=>$contrato->getId()]) as $c){
+                $maxNumero=max($maxNumero,(int)$c->getNumero());
+            }
+
+            $cuota=new Cuota();
+            $cuota->setContrato($contrato);
+            $cuota->setNumero($maxNumero+1);
+            $cuota->setFechaPago($ahora);
+            $cuota->setMonto(-$diferencia);
+            $cuota->setPagado(-$diferencia);
+            $cuota->setIsCondonacion(true);
+            $cuota->setUsuarioCondonacion($user);
+            $em->persist($cuota);
+
+            $contrato->setCondonado(true);
+            $contrato->setFechaCondonacion($ahora);
+            $contrato->setUsuarioCondonacion($user);
+            $contrato->setDiasMorosidad(0);
+            $em->persist($contrato);
+            $em->flush();
+            $em->getConnection()->commit();
+        }catch(\Throwable $e){
+            $em->getConnection()->rollBack();
+            throw $e;
+        }
+
+        $projectDir = $this->getParameter('kernel.project_dir');
+        exec("php {$projectDir}/bin/console actualizar-contrato {$contrato->getId()} > /dev/null 2>&1 &");
+
+        return $this->redirectToRoute('verpagos_index',['id'=>$contrato->getId()]);
+    }
+
     #[Route(path: '/{id}/verpagos', name: 'verpagos_index', methods: ['GET', 'POST'])]
     public function verpagos(Request $request, 
                             Contrato $contrato,
@@ -1609,8 +1679,14 @@ class PagoController extends BaseController
 
         if(isset($_POST['cboTipo']))
             $tipoPago=$_POST['cboTipo'];
-        
-            
+
+        // El tipo "Dispositivo POS" tiene su propia pantalla (pago_new_pos); no se registra como pago manual.
+        if($tipoPago){
+            $tipoSel=$pagoTipoRepository->find($tipoPago);
+            if($tipoSel && $tipoSel->getCodigo()===\App\Entity\PagoTipo::CODIGO_POS_CLOUD){
+                return $this->redirectToRoute('pago_new_pos',['id'=>$contrato->getId()]);
+            }
+        }
 
         $pago = new Pago();
         if($tipoPago){
@@ -1702,6 +1778,26 @@ class PagoController extends BaseController
              ] );
         }
         
+    }
+
+    #[Route(path: '/{id}/new_pos', name: 'pago_new_pos', methods: ['GET'])]
+    public function newPos(Contrato $contrato,
+                           CuotaRepository $cuotaRepository,
+                           ModuloPerRepository $moduloPerRepository,
+                           \App\Repository\PosDispositivoRepository $posDispositivoRepository,
+                           \App\Service\VirtualPosC2CClient $c2cClient): Response
+    {
+        $this->denyAccessUnlessGranted('create','pago');
+        $user=$this->getUser();
+        $pagina=$moduloPerRepository->findOneByName('pago',$user->getEmpresaActual());
+
+        return $this->render('pago/new_pos.html.twig', [
+            'contrato'=>$contrato,
+            'cuotas'=>$cuotaRepository->findPendientesAPagar($contrato->getId()),
+            'pagina'=>"Agregar ".$pagina->getNombre(),
+            'dispositivos'=>$posDispositivoRepository->activosDeEmpresa($user->getEmpresaActual()),
+            'configurado'=>$c2cClient->configurado(),
+        ]);
     }
 
     #[Route(path: '/{id}/existe_comprobante', name: 'pago_existe_comoprobante', methods: ['GET', 'POST'])]

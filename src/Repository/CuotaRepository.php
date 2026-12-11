@@ -343,6 +343,20 @@ class CuotaRepository extends ServiceEntityRepository
             ->getOneOrNullResult()
         ;
     }
+    /** Cuotas con saldo pendiente (no anuladas), en orden de pago. @return Cuota[] */
+    public function findPendientesAPagar($contratoId): array
+    {
+        return $this->createQueryBuilder('c')
+            ->andWhere('c.contrato = :contra')
+            ->setParameter('contra', $contratoId)
+            ->andWhere('c.monto > c.pagado or c.pagado is null')
+            ->andWhere('c.anular is null or c.anular = false')
+            ->orderBy('c.numero', 'ASC')
+            ->addOrderBy('c.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
     public function findOneByUltimaPagada($contrato): ?Cuota
     {
         $query=$this->createQueryBuilder('c')

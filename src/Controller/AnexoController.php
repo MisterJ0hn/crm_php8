@@ -108,6 +108,11 @@ class AnexoController extends BaseController
             ["id"=>3,"nombre"=>"Renegociación"],
             ["id"=>4,"nombre"=>"Cambio de estrategia"]];
         }
+        if ($user->getId() == 27) {
+            $tiposAnexo=[["id"=>4,"nombre"=>"Cambio de estrategia"]];
+        }
+        
+
    
         return $this->render('anexo/crearAnexo.html.twig', [
             'pagina' => 'Nuevo Anexo',
@@ -624,11 +629,30 @@ class AnexoController extends BaseController
                                 MateriaEstrategiaRepository $materiaEstrategiaRepository,
                                 LineaTiempoEtapasRepository $lineaTiempoEtapasRepository,
                                 Request $request,
-                             \App\Service\LexflowCausaCreator $lexflowCausas): Response
+                             \App\Service\LexflowCausaCreator $lexflowCausas,
+                             CuentaMateriaRepository $cuentaMateriaRepository,
+                             \App\Service\AsignadorTramitador $asignadorTramitador): Response
     {
         $this->denyAccessUnlessGranted('create','anexo');
         $user = $this->getUser();
         $causas = $causaRepository->findBy(['agenda'=>$contrato->getAgenda(),'estado'=>true]);
+
+        // Materia y cuenta actuales, y materias a las que se puede pasar (cuentas de la misma empresa que tengan esa materia).
+        $cuentaActual = $contrato->getAgenda()->getCuenta();
+        $cuentaMateriaActual = $cuentaMateriaRepository->findOneBy(['cuenta'=>$cuentaActual,'estado'=>true]);
+        $materiaActual = $cuentaMateriaActual ? $cuentaMateriaActual->getMateria() : null;
+        $destinos = [];
+        $cuentasMaterias = $cuentaMateriaRepository->createQueryBuilder('cm')
+            ->join('cm.cuenta','c')->join('cm.materia','m')->addSelect('c','m')
+            ->andWhere('cm.estado = 1')
+            ->andWhere('c.empresa = :e')->setParameter('e',$cuentaActual->getEmpresa())
+            ->orderBy('m.nombre','ASC')->addOrderBy('c.nombre','ASC')
+            ->getQuery()->getResult();
+        foreach ($cuentasMaterias as $cm) {
+            $mid = $cm->getMateria()->getId();
+            $destinos[$mid]['nombre'] = $cm->getMateria()->getNombre();
+            $destinos[$mid]['cuentas'][] = ['id'=>$cm->getCuenta()->getId(),'nombre'=>$cm->getCuenta()->getNombre()];
+        }
 
         $ultAnexo = $contratoAnexoRepository->findOneBy(['contrato'=>$contrato,'isDesiste'=>false],['folio'=>'desc']);
         $ultFolio = $ultAnexo ? $ultAnexo->getFolio() : null;
@@ -637,60 +661,148 @@ class AnexoController extends BaseController
             $nuevas = $request->request->all('estrategiaNueva');
             $observacion = trim((string) $request->request->get('observacion'));
 
-            // Solo las causas del contrato cuyo servicio realmente cambia
+            $materiaNuevaId = (int) ($request->request->get('materiaNueva') ?: ($materiaActual ? $materiaActual->getId() : 0));
+            $cambioMateria = $materiaActual === null || $materiaNuevaId !== $materiaActual->getId();
+            $error = null;
+            $cuentaNueva = null;
+
+            if ($cambioMateria) {
+                if (!isset($destinos[$materiaNuevaId])) {
+                    $error = 'La materia seleccionada no es válida.';
+                } else {
+                    // Cuenta destino: la única de esa materia o la elegida (debe ser de la misma empresa y tener la materia).
+                    $ids = array_column($destinos[$materiaNuevaId]['cuentas'],'id');
+                    $cuentaId = (int) $request->request->get('cuentaNueva');
+                    if (count($ids) === 1) {
+                        $cuentaId = $ids[0];
+                    }
+                    if (!in_array($cuentaId,$ids,true)) {
+                        $error = 'Debe seleccionar la cuenta de destino para la nueva materia.';
+                    } else {
+                        $cuentaNueva = $this->getDoctrine()->getRepository(\App\Entity\Cuenta::class)->find($cuentaId);
+                    }
+                }
+            }
+
+            // Causas cuyo servicio cambia. Con cambio de materia TODAS las causas activas deben recibir un servicio de la nueva materia.
             $cambios = [];
-            foreach ($causas as $causa) {
-                $nuevaId = $nuevas[$causa->getId()] ?? null;
-                if (!$nuevaId || !$causa->getMateriaEstrategia() || (int) $nuevaId === $causa->getMateriaEstrategia()->getId()) {
-                    continue;
-                }
-                $nueva = $materiaEstrategiaRepository->find($nuevaId);
-                // El nuevo servicio debe ser de la misma materia que el actual
-                if ($nueva && $nueva->getEstado() && $nueva->getMateria() === $causa->getMateriaEstrategia()->getMateria()) {
-                    $cambios[] = [$causa, $nueva];
+            if (!$error) {
+                foreach ($causas as $causa) {
+                    $nuevaId = $nuevas[$causa->getId()] ?? null;
+                    $actual = $causa->getMateriaEstrategia();
+                    if ($cambioMateria) {
+                        $nueva = $nuevaId ? $materiaEstrategiaRepository->find($nuevaId) : null;
+                        if (!$nueva || !$nueva->getEstado() || $nueva->getMateria()->getId() !== $materiaNuevaId) {
+                            $error = 'Al cambiar de materia, todas las causas deben tener un servicio de la materia seleccionada ('.$causa->getLetra().'-'.$causa->getRol().'-'.$causa->getAnio().' no lo tiene).';
+                            break;
+                        }
+                        $cambios[] = [$causa, $nueva];
+                        continue;
+                    }
+                    if (!$nuevaId || !$actual || (int) $nuevaId === $actual->getId()) {
+                        continue;
+                    }
+                    $nueva = $materiaEstrategiaRepository->find($nuevaId);
+                    // Sin cambio de materia, el nuevo servicio debe ser de la misma materia que el actual
+                    if ($nueva && $nueva->getEstado() && $nueva->getMateria() === $actual->getMateria()) {
+                        $cambios[] = [$causa, $nueva];
+                    }
                 }
             }
+            if (!$error && ($observacion === '' || !$cambios)) {
+                $error = 'Debe indicar una observación y cambiar el servicio de al menos una causa.';
+            }
 
-            if ($observacion === '' || !$cambios) {
+            if ($error) {
                 // El parcial se carga por ajax y no tiene layout: volvemos a la pantalla de nuevo anexo
-                $this->addFlash('error', 'Debe indicar una observación y cambiar el servicio de al menos una causa.');
+                $this->addFlash('error', $error);
                 return $this->redirectToRoute('anexo_new',['id'=>$contrato->getId()]);
-            } else {
-                $entityManager = $this->getDoctrine()->getManager();
-                $ahora = new \DateTime(date('Y-m-d H:i:s'));
-
-                $contratoAnexo = new ContratoAnexo();
-                $contratoAnexo->setIsDesiste(false);
-                $contratoAnexo->setFechaCreacion($ahora);
-                $contratoAnexo->setContrato($contrato);
-                $contratoAnexo->setTipoAnexo(4);
-                $contratoAnexo->setFolio($ultFolio + 1);
-                $contratoAnexo->setObservacion($observacion);
-                $contratoAnexo->setUsuarioRegistro($user);
-                $entityManager->persist($contratoAnexo);
-
-                foreach ($cambios as [$causa, $nueva]) {
-                    $historial = new CausaEstrategiaHistorial();
-                    $historial->setCausa($causa);
-                    $historial->setAnexo($contratoAnexo);
-                    $historial->setMateriaEstrategiaAnterior($causa->getMateriaEstrategia());
-                    $historial->setMateriaEstrategiaNueva($nueva);
-                    $historial->setFechaRegistro($ahora);
-                    $historial->setUsuario($user);
-                    $entityManager->persist($historial);
-
-                    $causa->setMateriaEstrategia($nueva);
-                    $etapaPendiente = $lineaTiempoEtapasRepository->obtenerEtapaPendiente(
-                        $causa->getId(),
-                        $nueva->getEstrategiaJuridica()->getLineaTiempo()->getId()
-                    );
-                    $causa->setEtapaPendiente($etapaPendiente ? $etapaPendiente->getNombre() : null);
-                    $entityManager->persist($causa);
-                }
-                $entityManager->flush();
-
-                return $this->redirectToRoute('anexo_pdf',['id'=>$contratoAnexo->getId()]);
             }
+
+            $entityManager = $this->getDoctrine()->getManager();
+            $ahora = new \DateTime(date('Y-m-d H:i:s'));
+            $avisos = [];
+            $vigencia = $this->vigenciaRestante($contrato, $contratoAnexoRepository, $ahora);
+
+            try {
+                $contratoAnexo = $entityManager->wrapInTransaction(function () use (
+                    $entityManager, $contrato, $user, $ahora, $ultFolio, $observacion, $vigencia, $cambios, $cambioMateria, $materiaActual,
+                    $cuentaActual, $cuentaNueva, $materiaNuevaId, $lineaTiempoEtapasRepository, $asignadorTramitador, &$avisos
+                ) {
+                    $contratoAnexo = new ContratoAnexo();
+                    $contratoAnexo->setIsDesiste(false);
+                    $contratoAnexo->setFechaCreacion($ahora);
+                    $contratoAnexo->setContrato($contrato);
+                    $contratoAnexo->setTipoAnexo(4);
+                    $contratoAnexo->setFolio($ultFolio + 1);
+                    $contratoAnexo->setObservacion($observacion);
+                    $contratoAnexo->setUsuarioRegistro($user);
+                    // Sin vigencia el contrato queda "no vigente": hereda los meses que le restaban.
+                    $contratoAnexo->setVigencia($vigencia);
+                    if ($cambioMateria) {
+                        $contratoAnexo->setMateriaAnterior($materiaActual);
+                        $contratoAnexo->setMateriaNueva($cambios[0][1]->getMateria());
+                        $contratoAnexo->setCuentaAnterior($cuentaActual);
+                        $contratoAnexo->setCuentaNueva($cuentaNueva);
+                    }
+                    $entityManager->persist($contratoAnexo);
+
+                    foreach ($cambios as [$causa, $nueva]) {
+                        $historial = new CausaEstrategiaHistorial();
+                        $historial->setCausa($causa);
+                        $historial->setAnexo($contratoAnexo);
+                        $historial->setMateriaEstrategiaAnterior($causa->getMateriaEstrategia());
+                        $historial->setMateriaEstrategiaNueva($nueva);
+                        $historial->setFechaRegistro($ahora);
+                        $historial->setUsuario($user);
+                        $entityManager->persist($historial);
+
+                        $causa->setMateriaEstrategia($nueva);
+                        $etapaPendiente = $lineaTiempoEtapasRepository->obtenerEtapaPendiente(
+                            $causa->getId(),
+                            $nueva->getEstrategiaJuridica()->getLineaTiempo()->getId()
+                        );
+                        $causa->setEtapaPendiente($etapaPendiente ? $etapaPendiente->getNombre() : null);
+                        $entityManager->persist($causa);
+                    }
+
+                    if ($cambioMateria) {
+                        // 1. cambia la cuenta de la agenda
+                        $contrato->getAgenda()->setCuenta($cuentaNueva);
+                        $entityManager->persist($contrato->getAgenda());
+                    }
+                    $entityManager->flush();
+
+                    if ($cambioMateria) {
+                        // 2. siguiente tramitador disponible (el asignador lee las causas ya guardadas) y sus tickets abiertos
+                        $cartera = $asignadorTramitador->asignarContrato($contrato, $materiaNuevaId, $cuentaNueva->getId());
+                        if ($cartera === null) {
+                            $avisos[] = 'No se encontró una cartera disponible para la nueva materia: el tramitador no fue reasignado.';
+                        } else {
+                            $asignadorTramitador->reasignarTickets($contrato, $user, 'Reasignado por anexo de cambio de materia', $cartera);
+                        }
+                    }
+
+                    return $contratoAnexo;
+                });
+            } catch (\Throwable $e) {
+                $log = new \App\Entity\ErrorSistemaLog();
+                $log->setMensaje('anexo_estrategia contrato '.$contrato->getId().': '.$e->getMessage());
+                $log->setFecha(new \DateTime());
+                $log->setModulo('anexo_estrategia');
+                $this->getDoctrine()->resetManager();
+                $em2 = $this->getDoctrine()->getManager();
+                $em2->persist($log);
+                $em2->flush();
+                $this->addFlash('error', 'No se pudo crear el anexo: '.$e->getMessage());
+                return $this->redirectToRoute('anexo_new',['id'=>$contrato->getId()]);
+            }
+
+            foreach ($avisos as $aviso) {
+                $this->addFlash('warning', $aviso);
+            }
+
+            return $this->redirectToRoute('anexo_pdf',['id'=>$contratoAnexo->getId()]);
         }
 
         // Servicios disponibles por causa (misma materia que el servicio actual)
@@ -711,7 +823,38 @@ class AnexoController extends BaseController
             'ultAnexo'=>$ultAnexo,
             'causas'=>$causas,
             'opciones'=>$opciones,
+            'materiaActualId'=>$materiaActual ? $materiaActual->getId() : null,
+            'materiaActualNombre'=>$materiaActual ? $materiaActual->getNombre() : '',
+            'destinos'=>$destinos,
         ]);
+    }
+
+    /**
+     * Vigencia (en meses, contados desde la fecha de creacion del nuevo anexo) para el anexo de cambio de estrategia:
+     * la que le quedaba al ultimo anexo con vigencia o, si no hay, al contrato. Es vigencia - meses transcurridos desde
+     * su creacion, de modo que la fecha de termino no cambia. Nunca negativa.
+     */
+    private function vigenciaRestante(Contrato $contrato, ContratoAnexoRepository $contratoAnexoRepository, \DateTimeInterface $ahora): ?int
+    {
+        $vigencia = $contrato->getVigencia();
+        $desde = $contrato->getFechaCreacion();
+
+        // Ultimo anexo vigente por folio; se omiten los que quedaron sin vigencia (anexos de estrategia antiguos).
+        foreach ($contratoAnexoRepository->findBy(['contrato'=>$contrato,'isDesiste'=>false],['folio'=>'desc']) as $anexo) {
+            if ($anexo->getVigencia() !== null) {
+                $vigencia = $anexo->getVigencia();
+                $desde = $anexo->getFechaCreacion();
+                break;
+            }
+        }
+
+        if ($vigencia === null || $desde === null) {
+            return $vigencia;
+        }
+        $dif = $desde->diff($ahora);
+        $transcurridos = $dif->y * 12 + $dif->m;
+
+        return max(0, (int) $vigencia - $transcurridos);
     }
 
     #[Route(path: '/{id}/eliminar', name: 'anexo_eliminar', methods: ['GET', 'POST'])]

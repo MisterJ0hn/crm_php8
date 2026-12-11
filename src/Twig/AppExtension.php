@@ -142,11 +142,16 @@ class AppExtension extends AbstractExtension
     /**
      * @fecha: Fecha de la cuota proxima a vencer
      * @difPago: es el (valor cuota - pagado)
+     * @contratoId: si el contrato tiene la deuda condonada fuerza verde (cualquier entidad/vista de contrato)
      */
-    public function semaforoContrato($fecha, $difPago=1){
+    public function semaforoContrato($fecha, $difPago=1, $contratoId=null){
 
         $color="text-success";
         $icono="fas fa-circle";
+        // Deuda condonada: el semaforo siempre queda en verde
+        if($contratoId !== null && $this->esCondonado((int)$contratoId)){
+            return "<p class='$color' ><i class='$icono' ></i></p>";
+        }
         $inicio=strtotime($fecha);
         $fin=strtotime(date("Y-m-d"));
         $dif=($fin-$inicio);
@@ -192,6 +197,18 @@ class AppExtension extends AbstractExtension
         
         return "<p class='$color' ><i class='$icono' ></i></p>";
     }
+    private ?array $condonados = null;
+
+    /** Ids de contratos condonados: una sola consulta por request. */
+    private function esCondonado(int $contratoId): bool
+    {
+        if($this->condonados === null){
+            $conn=$this->container->get('doctrine')->getConnection();
+            $this->condonados=array_flip(array_map('intval',$conn->fetchFirstColumn('SELECT id FROM contrato WHERE condonado = 1')));
+        }
+        return isset($this->condonados[$contratoId]);
+    }
+
     public function ultimoPago($contrato){
         $em=$this->container->get('doctrine');
         $pago=$em->getRepository(Pago::class)->findUPByContrato($contrato);

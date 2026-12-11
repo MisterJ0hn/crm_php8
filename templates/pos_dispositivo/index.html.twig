@@ -1,0 +1,37 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Dispositivos POS{% endblock %}
+
+{% block body %}
+    <div class="card">
+        <div class="card-header"><h1>Dispositivos POS</h1></div>
+        <div class="card-body">
+            <form method="post" class="row mb-3">
+                <input type="hidden" name="_token" value="{{ csrf_token('pos_dispositivo') }}">
+                <div class="col-md-4"><input name="nombre" class="form-control" placeholder="Nombre (ej. Caja 1)" required></div>
+                <div class="col-md-4"><input name="serial" class="form-control" placeholder="Serial (ej. VPOS-1A2B3C4D5E)" required></div>
+                <div class="col-md-2"><button class="btn btn-success" type="submit">Agregar</button></div>
+            </form>
+            <table class="table">
+                <thead><tr><th>Nombre</th><th>Serial</th><th>Estado</th><th></th></tr></thead>
+                <tbody>
+                {% for d in dispositivos %}
+                    <tr>
+                        <td>{{ d.nombre }}</td>
+                        <td>{{ d.serial }}</td>
+                        <td>{{ d.estado ? 'Activo' : 'Inactivo' }}</td>
+                        <td>
+                            <form method="post" action="{{ path('pos_dispositivo_toggle', {id: d.id}) }}">
+                                <input type="hidden" name="_token" value="{{ csrf_token('pos_dispositivo') }}">
+                                <button class="btn btn-sm btn-outline-secondary" type="submit">{{ d.estado ? 'Desactivar' : 'Activar' }}</button>
+                            </form>
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="4" class="text-muted">Sin dispositivos registrados</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+{% endblock %}

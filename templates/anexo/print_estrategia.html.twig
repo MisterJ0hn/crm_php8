@@ -17,6 +17,10 @@
 
   <p align="justify"><strong>SEGUNDO:</strong> Por este acto las partes acuerdan modificar la estrategia (servicio) de las siguientes causas:</p>
 
+  {% if anexo.materiaNueva %}
+  <p align="justify">Asimismo, la materia del contrato se modifica de <strong>{{anexo.materiaAnterior ? anexo.materiaAnterior.nombre : ''}}</strong> a <strong>{{anexo.materiaNueva.nombre}}</strong>.</p>
+  {% endif %}
+
   <table border="1" cellspacing="0" width="100%">
     <thead>
         <tr>

@@ -1423,6 +1423,23 @@ class Contrato
         return $this;
     }
 
+    #[ORM\Column(type: 'boolean', options: ['default' => false])]
+    private bool $condonado = false;
+
+    #[ORM\Column(type: 'datetime', nullable: true)]
+    private ?\DateTimeInterface $fechaCondonacion = null;
+
+    #[ORM\ManyToOne(targetEntity: Usuario::class)]
+    private ?Usuario $usuarioCondonacion = null;
+
+    public function isCondonado(): bool { return $this->condonado; }
+    public function getCondonado(): bool { return $this->condonado; }
+    public function setCondonado(bool $v): self { $this->condonado = $v; return $this; }
+    public function getFechaCondonacion(): ?\DateTimeInterface { return $this->fechaCondonacion; }
+    public function setFechaCondonacion(?\DateTimeInterface $v): self { $this->fechaCondonacion = $v; return $this; }
+    public function getUsuarioCondonacion(): ?Usuario { return $this->usuarioCondonacion; }
+    public function setUsuarioCondonacion(?Usuario $v): self { $this->usuarioCondonacion = $v; return $this; }
+
     // --- Propiedades virtuales calculadas (no mapeadas a BD) ---
     private ?int $diasUltObservacion = null;
     private ?int $vigenciaContrato = null;

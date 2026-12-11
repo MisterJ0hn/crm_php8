@@ -28,6 +28,24 @@ class PagoTipo
     #[ORM\Column(type: 'boolean', nullable: true)]
     private $isBoucher;
 
+    /** Identificador funcional del tipo (ej. "pos_cloud"), para no depender de IDs fijos. */
+    #[ORM\Column(type: 'string', length: 50, nullable: true)]
+    private $codigo;
+
+    public const CODIGO_POS_CLOUD = 'pos_cloud';
+
+    public function getCodigo(): ?string
+    {
+        return $this->codigo;
+    }
+
+    public function setCodigo(?string $codigo): self
+    {
+        $this->codigo = $codigo;
+
+        return $this;
+    }
+
     public function getId(): ?int
     {
         return $this->id;

@@ -34,7 +34,7 @@
                     {% set pago = proximoPago(contrato.id) %}
                     {% if pago %}
                         <input type="hidden" class="pago" value="{{ pago|date('Y-m-d') }}">
-                         {{contrato.moroso==0?semaforoContrato(pago|date('Y-m-d'),0)|raw:semaforoContrato(pago|date('Y-m-d'))|raw}}
+                         {{contrato.moroso==0?semaforoContrato(pago|date('Y-m-d'),0,contrato.id)|raw:semaforoContrato(pago|date('Y-m-d'),1,contrato.id)|raw}}
                     {% endif %}
                 </td>
                 <td>

@@ -194,6 +194,9 @@
                             </button>
                         {% endif %}
                     {% endif %}
+                    {% if is_granted('create', 'pago') %}
+                        <a href="{{path('pago_new_pos',{'id':contrato.id})}}" class="btn btn-primary" >Agregar pago POS</a>
+                    {% endif %}
                      {% if  is_granted('create', 'pago_new_nc')  %}
                     <a href="{{path('pago_new_nc',{'id':contrato.id})}}" class="btn btn-primary" >Agregar Nota Crédito</a>
                      {% endif %}
@@ -212,6 +215,16 @@
                 {% if (is_granted('view', 'agregarPagosVP')) %}
                     <a href="{{path('pago_new',{'id':contrato.id})}}" class="btn btn-primary" >Agregar pago</a>
                 {% endif %}
+            {% endif %}
+            {% if is_granted('view', 'btn_condonar') and not contrato.condonado and diferencia > 0 %}
+                <form method="post" action="{{ path('pago_condonar', {'id': contrato.id}) }}" class="d-inline"
+                      onsubmit="return confirm('¿Condonar la deuda de ${{ diferencia|number_format(0,',','.') }}? Esta acción es definitiva.');">
+                    <input type="hidden" name="_token" value="{{ csrf_token('condonar' ~ contrato.id) }}">
+                    <button type="submit" class="btn btn-warning"><i class="fas fa-hand-holding-usd"></i> Condonar deuda</button>
+                </form>
+            {% endif %}
+            {% if contrato.condonado %}
+                <span class="badge badge-info">Deuda condonada{% if contrato.usuarioCondonacion %} por {{ contrato.usuarioCondonacion.nombre }}{% endif %}{% if contrato.fechaCondonacion %} el {{ contrato.fechaCondonacion|date('d-m-Y H:i') }}{% endif %}</span>
             {% endif %}
         </div>
     </div>

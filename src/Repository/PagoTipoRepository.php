@@ -23,6 +23,8 @@ class PagoTipoRepository extends ServiceEntityRepository
         return $this->createQueryBuilder('p')
             ->andWhere('p.estado = 1')
             ->andWhere('p.id != 7')
+            ->andWhere('p.codigo IS NULL OR p.codigo != :pos')
+            ->setParameter('pos', \App\Entity\PagoTipo::CODIGO_POS_CLOUD)
             ->orderBy('p.id', 'ASC')
             ->getQuery()
             ->getResult()

@@ -53,7 +53,7 @@
                             {% if pago %}
                                 <input type="hidden" classcontrato="pago" value="{{pago|date('Y-m-d')}}">
 
-                                {{contrato.moroso==0?semaforoContrato(pago|date('Y-m-d'),0)|raw:semaforoContrato(pago|date('Y-m-d'))|raw}}
+                                {{contrato.moroso==0?semaforoContrato(pago|date('Y-m-d'),0,vwcontrato.id)|raw:semaforoContrato(pago|date('Y-m-d'),1,vwcontrato.id)|raw}}
                             {% endif %}
                         </td>
                         <td>

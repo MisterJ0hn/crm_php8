@@ -20,7 +20,7 @@
                     </div>
                 </div>
                 <p class="text-muted mt-3 mb-0">
-                    Este anexo solo modifica el servicio de las causas. No cambia cuotas ni suscripción.
+                    Este anexo modifica el servicio de las causas y, si se cambia la materia, la cuenta de la agenda y el tramitador asignado. No cambia cuotas ni suscripción.
                 </p>
             </div>
         </div>
@@ -28,6 +28,28 @@
     <div class="col-sm-12 col-md-12 col-lg-8">
         <form method="post" action="{{ path('anexo_estrategia',{'id':contrato.id}) }}" onsubmit="return checkEnvioEstrategia();">
             <input type="hidden" name="_token" value="{{ csrf_token('anexo_estrategia'~contrato.id) }}">
+            <div class="row mb-3">
+                <div class="col-sm-12 col-md-6">
+                    <small class="text-muted">Materia</small>
+                    <select name="materiaNueva" id="materiaNueva" class="form-control form-control-sm">
+                        {% for mid, d in destinos %}
+                            <option value="{{ mid }}" {{ mid == materiaActualId ? 'selected' : '' }}>{{ d.nombre }}{{ mid == materiaActualId ? ' (actual)' : '' }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-sm-12 col-md-6" id="boxCuentaNueva" style="display:none">
+                    <small class="text-muted">Cuenta de destino</small>
+                    <select name="cuentaNueva" id="cuentaNueva" class="form-control form-control-sm"></select>
+                </div>
+                <div class="col-12 mt-2" id="avisoMateria" style="display:none">
+                    <div class="alert alert-warning mb-0">
+                        Al cambiar de materia se cambiará la cuenta de la agenda y se asignará el siguiente tramitador disponible.
+                        {% if causas|length > 1 %}
+                            <strong>Este contrato tiene {{ causas|length }} causas: todas deben tener un servicio de la materia seleccionada.</strong>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
             <div class="table-responsive">
                 <table class="table table-head-fixed text-nowrap table-striped table-sm">
                     <thead>
@@ -40,23 +62,21 @@
                     </thead>
                     <tbody>
                         {% for causa in causas %}
-                            {% if causa.materiaEstrategia %}
-                            <tr>
+                            <tr data-causa="{{ causa.id }}">
                                 <td>{{ causa.letra }}-{{ causa.rol }}-{{ causa.anio }}</td>
                                 <td>{{ causa.causaNombre }}</td>
-                                <td>{{ causa.materiaEstrategia.estrategiaJuridica.nombre }}</td>
+                                <td>{{ causa.materiaEstrategia ? causa.materiaEstrategia.estrategiaJuridica.nombre : '-' }}</td>
                                 <td>
                                     <select name="estrategiaNueva[{{ causa.id }}]" class="form-control form-control-sm estrategia-nueva">
                                         <option value="">Sin cambio</option>
-                                        {% for opcion in opciones[causa.id] %}
-                                            {% if opcion.id != causa.materiaEstrategia.id %}
+                                        {% for opcion in opciones[causa.id]|default([]) %}
+                                            {% if not causa.materiaEstrategia or opcion.id != causa.materiaEstrategia.id %}
                                                 <option value="{{ opcion.id }}">{{ opcion.estrategiaJuridica.nombre }}</option>
                                             {% endif %}
                                         {% endfor %}
                                     </select>
                                 </td>
                             </tr>
-                            {% endif %}
                         {% else %}
                             <tr><td colspan="4">El contrato no tiene causas activas.</td></tr>
                         {% endfor %}
@@ -78,12 +98,98 @@
 </div>
 
 <script>
+    var materiaOriginal = '{{ materiaActualId }}';
+    var destinos = {{ destinos|json_encode|raw }};
+    var urlComboServicios = "{{ path('estrategia_juridica_combo', {'id': 0}) }}";
+    var opcionesOriginales = {};
+
+    $('.estrategia-nueva').each(function(){ opcionesOriginales[this.name] = $(this).html(); });
+
+    // Cuenta de destino sugerida segun la materia elegida (palabra clave de la materia -> palabra clave de la cuenta).
+    var cuentaPorMateria = [
+        { materia: 'tributar', cuenta: 'tesorer' },   // Tributario -> Asistencia Tesoreria
+        { materia: 'famil',    cuenta: 'famil' },     // Familia    -> Asistencia Familia
+        { materia: 'civil',    cuenta: 'deudores' }   // Civil      -> Asistencia Deudores
+    ];
+
+    function normalizar(t){
+        return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+
+    /** Id de la cuenta sugerida para esa materia, o '' si no hay regla o no hay una cuenta que calce. */
+    function cuentaSugerida(materiaNombre, cuentas){
+        var m = normalizar(materiaNombre);
+        for(var i = 0; i < cuentaPorMateria.length; i++){
+            if(m.indexOf(cuentaPorMateria[i].materia) === -1){ continue; }
+            for(var j = 0; j < cuentas.length; j++){
+                if(normalizar(cuentas[j].nombre).indexOf(cuentaPorMateria[i].cuenta) !== -1){
+                    return String(cuentas[j].id);
+                }
+            }
+        }
+        return '';
+    }
+
+    function cambioDeMateria(){
+        return String($('#materiaNueva').val()) !== String(materiaOriginal);
+    }
+
+    $('#materiaNueva').on('change', function(){
+        var mid = $(this).val();
+        var cambia = cambioDeMateria();
+        $('#avisoMateria').toggle(cambia);
+
+        // cuentas de destino (solo se muestra el select si hay mas de una)
+        var cuentas = (destinos[mid] && destinos[mid].cuentas) || [];
+        var $c = $('#cuentaNueva').empty();
+        // Con mas de una cuenta no hay valor por defecto: el usuario debe elegir el destino.
+        if(cuentas.length > 1){
+            $c.append($('<option>').val('').text('Seleccione destino'));
+        }
+        $.each(cuentas, function(i, c){ $c.append($('<option>').val(c.id).text(c.nombre)); });
+        // Solo al pasar a una materia distinta de la actual se preselecciona la cuenta sugerida.
+        $c.prop('disabled', false);
+        if(cambia && cuentas.length > 1){
+            var sugerida = cuentaSugerida(destinos[mid] && destinos[mid].nombre, cuentas);
+            // La cuenta sugerida queda fija (select bloqueado); se habilita justo antes de enviar para que viaje en el POST.
+            if(sugerida){ $c.val(sugerida).prop('disabled', true); }
+        }
+        $('#boxCuentaNueva').toggle(cambia && cuentas.length > 1);
+
+        // servicios de cada causa
+        $('.estrategia-nueva').each(function(){
+            var $sel = $(this);
+            if(!cambia){
+                $sel.html(opcionesOriginales[this.name]);
+                return;
+            }
+            $sel.prop('disabled', true);
+            $.get(urlComboServicios.replace('/0/', '/' + mid + '/'), function(html){
+                $sel.html(html).prop('disabled', false);
+            }).fail(function(){
+                $sel.html('<option value="">Error al cargar servicios</option>').prop('disabled', false);
+            });
+        });
+    });
+
     function checkEnvioEstrategia(){
-        var cambios = $('.estrategia-nueva').filter(function(){ return $(this).val() !== ''; }).length;
-        if(!cambios){
+        var selects = $('.estrategia-nueva');
+        var conCambio = selects.filter(function(){ return $(this).val() !== ''; }).length;
+        if(cambioDeMateria()){
+            if($('#boxCuentaNueva').is(':visible') && !$('#cuentaNueva').val()){
+                alert("Debe seleccionar la cuenta de destino para la nueva materia");
+                $('#cuentaNueva').focus();
+                return false;
+            }
+            if(conCambio !== selects.length){
+                alert("Al cambiar de materia, todas las causas deben tener un servicio de la materia seleccionada");
+                return false;
+            }
+        } else if(!conCambio){
             alert("Debe cambiar el servicio de al menos 1 causa");
             return false;
         }
+        $('#cuentaNueva').prop('disabled', false);
         $("button").prop('disabled',true);
         $(".btn-crearAnexo").html('<i class="fas fa-sync-alt fa-spin"></i> Creando Anexo...');
         return true;

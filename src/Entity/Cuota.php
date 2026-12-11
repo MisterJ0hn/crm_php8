@@ -52,6 +52,17 @@ class Cuota
     #[ORM\Column(type: 'text', nullable: true)]
     private $invoiceId;
 
+    #[ORM\Column(type: 'boolean', nullable: true)]
+    private $isCondonacion;
+
+    #[ORM\ManyToOne(targetEntity: Usuario::class)]
+    private $usuarioCondonacion;
+
+    public function getIsCondonacion(): ?bool { return $this->isCondonacion; }
+    public function setIsCondonacion(?bool $v): self { $this->isCondonacion = $v; return $this; }
+    public function getUsuarioCondonacion(): ?Usuario { return $this->usuarioCondonacion; }
+    public function setUsuarioCondonacion(?Usuario $v): self { $this->usuarioCondonacion = $v; return $this; }
+
 
     public function __construct()
     {

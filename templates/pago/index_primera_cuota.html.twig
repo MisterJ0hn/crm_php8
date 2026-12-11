@@ -81,7 +81,7 @@
                         <td>
                             {% set pago = proximoPago(contrato.id) %}
                             {% if pago %}
-                                {{semaforoContrato(pago|date('Y-m-d'),(cuota.monto-cuota.pagado))|raw}}
+                                {{semaforoContrato(pago|date('Y-m-d'),(cuota.monto-cuota.pagado),contrato.id)|raw}}
                             {% endif %}
                         </td>
                         <td>

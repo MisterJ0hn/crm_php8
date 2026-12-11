@@ -71,6 +71,7 @@
                         <th>Monto Pgdo</th>
                         <th>Saldo</th>
                         <th>Ver Pagos</th>
+                        <th>Condonó</th>
 
                     </tr>
 
@@ -132,7 +133,7 @@
                                 {% if cuota.isMulta %}
                                     *
                                 {% endif %}
-                                {{cuota.numero|number_format(0,",",".")}}</td>
+                                {% if cuota.isCondonacion %}<span class="badge badge-info">Condonación</span>{% else %}{{cuota.numero|number_format(0,",",".")}}{% endif %}</td>
                             <td>{{cuota.fechaPago|date('Y-m-d')}}</td>
                             <td>{{cuota.monto|number_format(0,",",".")}}</td>
                             <td>
@@ -153,6 +154,7 @@
                                 <button class="btn btn-success btn-sm" onclick="javascript:detallePago({{cuota.id}})"><i class="fas fa-eye"></i></button>
                                 {% endif %}
                             </td>
+                            <td>{% if cuota.isCondonacion and cuota.usuarioCondonacion %}{{ cuota.usuarioCondonacion.nombre }}{% endif %}</td>
                             {% set total = total + cuota.monto %}
                             {% set total_pagado = total_pagado + cuota.pagado %}
                             

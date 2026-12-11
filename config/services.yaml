@@ -9,7 +9,7 @@ parameters:
     recaptcha_site_key: '%env(RECAPTCHA_SITE_KEY)%'
     recaptcha_secret_key: '%env(RECAPTCHA_SECRET_KEY)%'
     url_root: '%kernel.project_dir%/public'
-    env(URL_WEB): 'https://crm.ejam.cl'
+    env(URL_WEB): 'https://ejamtst.codifica.cl'
     edapi_url_defecto: 'https://edapi.temposoft.cl'
     url_web: '%env(URL_WEB)%'
     pdf_contratos: '/build/contratos/pdf/'

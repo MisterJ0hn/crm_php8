@@ -54,6 +54,16 @@ class Configuracion
     #[ORM\Column(type: 'string', length: 255)]
     private $virtualPosPlan;
 
+    /** URL base de Virtualpos Cloud to Cloud (integración o producción). */
+    #[ORM\Column(type: 'string', length: 255, nullable: true)]
+    private $c2cUrl;
+
+    #[ORM\Column(type: 'string', length: 255, nullable: true)]
+    private $c2cApiKey;
+
+    #[ORM\Column(type: 'string', length: 255, nullable: true)]
+    private $c2cWebhookSecret;
+
     #[ORM\Column(type: 'boolean', nullable: true)]
     private $OcultarBase64EnTrasa;
 
@@ -330,6 +340,42 @@ class Configuracion
     public function setVirtualPosPlan(string $virtualPosPlan): self
     {
         $this->virtualPosPlan = $virtualPosPlan;
+
+        return $this;
+    }
+
+    public function getC2cUrl(): ?string
+    {
+        return $this->c2cUrl;
+    }
+
+    public function setC2cUrl(?string $c2cUrl): self
+    {
+        $this->c2cUrl = $c2cUrl;
+
+        return $this;
+    }
+
+    public function getC2cApiKey(): ?string
+    {
+        return $this->c2cApiKey;
+    }
+
+    public function setC2cApiKey(?string $c2cApiKey): self
+    {
+        $this->c2cApiKey = $c2cApiKey;
+
+        return $this;
+    }
+
+    public function getC2cWebhookSecret(): ?string
+    {
+        return $this->c2cWebhookSecret;
+    }
+
+    public function setC2cWebhookSecret(?string $c2cWebhookSecret): self
+    {
+        $this->c2cWebhookSecret = $c2cWebhookSecret;
 
         return $this;
     }
